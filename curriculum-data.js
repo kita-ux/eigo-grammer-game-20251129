@@ -2,7 +2,7 @@ window.CURRICULUM = {
   "be-present": [
     {
       "label": "人・ものの説明",
-      "rule": "I am / You are / He・She is。名詞のまとまりが主語の説明になる。",
+      "rule": "「だれが、どんな人か」を伝える文だよ。She is my sister. なら、She は「彼女は」、my sister は「私の姉（妹）」。is がふたつをつなぐよ。",
       "examples": [
         {
           "en": "I am a student.",
@@ -766,7 +766,7 @@ window.CURRICULUM = {
   "be-past": [
     {
       "label": "was",
-      "rule": "過去の I・単数には was。今の am/is と比べよう。",
+      "rule": "前のことを話すとき、I am は I was に、She is は She was に変わるよ。「私は家にいます」は I am at home. 昨日なら I was at home yesterday.",
       "examples": [
         {
           "en": "I was happy yesterday.",
@@ -1028,7 +1028,7 @@ window.CURRICULUM = {
     },
     {
       "label": "were",
-      "rule": "過去の you・複数には were。現在の are に対応する。",
+      "rule": "前のことを話すとき、are は were に変わるよ。You are は You were、We are は We were。「あなた」ひとりに話すときも You were だよ。",
       "examples": [
         {
           "en": "You were kind.",
@@ -3113,7 +3113,7 @@ window.CURRICULUM = {
   ],
   "verb-past": [
     {
-      "label": "過去の ed",
+      "label": "前にしたことを表す -ed",
       "rule": "終わったことには played / watched など。主語が変わっても形は同じ。",
       "examples": [
         {
@@ -4690,7 +4690,7 @@ window.CURRICULUM = {
   "verb-question": [
     {
       "label": "Do と Does",
-      "rule": "He・She・単数は Does。それ以外は Do。",
+      "rule": "ふだんのことをたずねるとき、主語が he、she、it や Ken なら Does で始めるよ。I、you、we、they なら Do で始めよう。",
       "examples": [
         {
           "en": "Do you like cats?",
@@ -8934,7 +8934,7 @@ window.CURRICULUM = {
   "time_preposition": [
     {
       "label": "時刻 at",
-      "rule": "時計の時刻は at。",
+      "rule": "「7時に」のように何時かを言うときは、時刻の前に at を置くよ。at seven で「7時に」。",
       "examples": [
         {
           "en": "I study at seven.",
@@ -11228,7 +11228,7 @@ window.CURRICULUM = {
   "plural": [
     {
       "label": "基本の s",
-      "rule": "1つは a + 単数、2つ以上では名詞に s。",
+      "rule": "数えられる物が1つなら a pen や an apple。2つ以上なら two pens のように、ふつうは物の名前の最後に s をつけるよ。",
       "examples": [
         {
           "en": "I have a pen.",
@@ -12916,7 +12916,7 @@ window.CURRICULUM = {
     },
     {
       "label": "質問",
-      "rule": "Is / Are を前に出す。",
+      "rule": "「そこに〜がありますか」とたずねるときは、There is を Is there に、There are を Are there に並べかえよう。",
       "examples": [
         {
           "en": "Is there a book on the desk?",
@@ -13162,7 +13162,7 @@ window.CURRICULUM = {
     },
     {
       "label": "過去",
-      "rule": "昔のことは was / were。",
+      "rule": "「そこに〜があった」と言うとき、物が1つなら There was、2つ以上なら There were で始めよう。",
       "examples": [
         {
           "en": "There was a dog here yesterday.",
@@ -16466,7 +16466,7 @@ window.CURRICULUM = {
   "be-master": [
     {
       "label": "人・ものの説明",
-      "rule": "I am / You are / He・She is。名詞のまとまりが主語の説明になる。",
+      "rule": "「だれが、どんな人か」を伝える文だよ。She is my sister. なら、She は「彼女は」、my sister は「私の姉（妹）」。is がふたつをつなぐよ。",
       "examples": [
         {
           "en": "I am a student.",
@@ -17231,7 +17231,7 @@ window.CURRICULUM = {
     },
     {
       "label": "was",
-      "rule": "過去の I・単数には was。今の am/is と比べよう。",
+      "rule": "前のことを話すとき、I am は I was に、She is は She was に変わるよ。「私は家にいます」は I am at home. 昨日なら I was at home yesterday.",
       "examples": [
         {
           "en": "I was happy yesterday.",
@@ -17494,7 +17494,7 @@ window.CURRICULUM = {
     },
     {
       "label": "were",
-      "rule": "過去の you・複数には were。現在の are に対応する。",
+      "rule": "前のことを話すとき、are は were に変わるよ。You are は You were、We are は We were。「あなた」ひとりに話すときも You were だよ。",
       "examples": [
         {
           "en": "You were kind.",
@@ -19583,7 +19583,7 @@ window.CURRICULUM = {
       "source": "verb-present"
     },
     {
-      "label": "過去の ed",
+      "label": "前にしたことを表す -ed",
       "rule": "終わったことには played / watched など。主語が変わっても形は同じ。",
       "examples": [
         {
@@ -21162,7 +21162,7 @@ window.CURRICULUM = {
     },
     {
       "label": "Do と Does",
-      "rule": "He・She・単数は Does。それ以外は Do。",
+      "rule": "ふだんのことをたずねるとき、主語が he、she、it や Ken なら Does で始めるよ。I、you、we、they なら Do で始めよう。",
       "examples": [
         {
           "en": "Do you like cats?",
@@ -22710,7 +22710,7 @@ window.CURRICULUM = {
   "total_master": [
     {
       "label": "人・ものの説明",
-      "rule": "I am / You are / He・She is。名詞のまとまりが主語の説明になる。",
+      "rule": "「だれが、どんな人か」を伝える文だよ。She is my sister. なら、She は「彼女は」、my sister は「私の姉（妹）」。is がふたつをつなぐよ。",
       "examples": [
         {
           "en": "I am a student.",
@@ -25037,7 +25037,7 @@ window.CURRICULUM = {
     },
     {
       "label": "Do と Does",
-      "rule": "He・She・単数は Does。それ以外は Do。",
+      "rule": "ふだんのことをたずねるとき、主語が he、she、it や Ken なら Does で始めるよ。I、you、we、they なら Do で始めよう。",
       "examples": [
         {
           "en": "Do you like cats?",
