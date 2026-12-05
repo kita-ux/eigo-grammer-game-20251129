@@ -102,6 +102,19 @@
             .question-spread { padding:.75rem .5rem; }
             .legacy-desk.max-w-2xl { max-width:60rem; }
         }
+        ruby { ruby-position:over; }
+        rt { font-size:.56em; font-weight:500; }
+        .desk-study table { border-collapse:separate; border-spacing:0; background:#f7fbff; border-radius:12px; overflow:hidden; }
+        .desk-study thead, .desk-study caption { background:#e0edf9; color:#173e65; }
+        .desk-study caption { padding:.65rem; }
+        .desk-study tbody tr:not(.bg-yellow-100):nth-child(even) { background:#edf5fa; }
+        .foundation-menu button { border-left:6px solid #39806b; background:linear-gradient(105deg,#edf9f4,white); }
+        .unit-menu > section:first-child { border-top:5px solid #39806b; background:linear-gradient(#f1faf5,white 9rem); }
+        .unit-menu > section:last-child { border-top:5px solid #7358ad; background:linear-gradient(#f5f1ff,white 9rem); }
+        .desk-study p[role=status]:not(:empty) { border-left:4px solid #6366c6; background:#eef2ff; padding:.8rem 1rem; border-radius:.6rem; }
+        .practice-result, .foundation-intro { border:1px solid #b9d8c7; background:linear-gradient(125deg,#f1faf5,#fffdf3); }
+        .practice-result h2, .foundation-intro h2 { color:#225c49; }
+        .practice-result p:nth-of-type(2) { display:inline-block; padding:.45rem 1rem; background:#fff1c2; color:#734b08; border-radius:1rem; }
     </style>
 </head>
 <body class="bg-pattern text-slate-800">
@@ -111,54 +124,14 @@
 
     <script src="curriculum-data.js"></script>
     <script src="new-cards.js"></script>
+    <script src="readings.js"></script>
     <script type="text/babel">
+/** @jsx lessonElement */
+/** @jsxFrag React.Fragment */
 const { useEffect, useMemo, useRef, useState, useCallback } = React;
 
 // --- Components ---
-function F({ rb, rt }) {
-  return (<ruby className="[ruby-position:over]"><span>{rb}</span><rt>{rt}</rt></ruby>);
-}
-
-const T = ({ t }) => {
-    // 漢字とフリガナのマッピング
-    const map = {
-        "勉強": <F rb="勉強" rt="べんきょう" />, "質問": <F rb="質問" rt="しつもん" />, "正解": <F rb="正解" rt="せいかい" />,
-        "問題": <F rb="問題" rt="もんだい" />, "単語": <F rb="単語" rt="たんご" />, "並": <F rb="並" rt="なら" />,
-        "替": <F rb="か" />, "選": <F rb="選" rt="えら" />, "全問": <F rb="全問" rt="ぜんもん" />,
-        "記録": <F rb="記録" rt="きろく" />, "最高": <F rb="最高" rt="さいこう" />, "点": <F rb="点" rt="てん" />,
-        "回": <F rb="回" rt="かい" />, "保存": <F rb="保存" rt="ほぞん" />, "読": <F rb="読" rt="よ" />, "込": <F rb="込" rt="こ" />,
-        "今日": <F rb="今日" rt="きょう" />, "合計": <F rb="合計" rt="ごうけい" />, "昨夜": <F rb="昨夜" rt="さくや" />,
-        "昨日": <F rb="昨日" rt="きのう" />, "私": <F rb="私" rt="わたし" />, 
-        "誰": <F rb="誰" rt="だれ" />, "昼": <F rb="昼" rt="ひる" />,
-        "飯": <F rb="飯" rt="はん" />, "動詞": <F rb="動詞" rt="どうし" />, "現在": <F rb="現在" rt="げんざい" />,
-        "過去": <F rb="過去" rt="かこ" />, "助動詞": <F rb="助動詞" rt="じょどうし" />, "疑問詞": <F rb="疑問詞" rt="ぎもんし" />,
-        "疑問": <F rb="疑問" rt="ぎもん" />, 
-        "前置詞": <F rb="前置詞" rt="ぜんちし" />, "場所": <F rb="場所" rt="ばしょ" />, "時間": <F rb="時間" rt="じかん" />, "難易度": <F rb="難易度" rt="なんいど" />,
-        "穴埋": <F rb="穴埋" rt="あなう" />, "並べ替": <F rb="並べ替" rt="ならべか" />,
-        "複": <F rb="複" rt="ふく" />, "数": <F rb="数" rt="すう" />, "進行形": <F rb="進行形" rt="しんこうけい" />,
-        "代名詞": <F rb="代名詞" rt="だいめいし" />, "規則": <F rb="規則" rt="きそく" />, "不規則": <F rb="不規則" rt="ふきそく" />,
-        "活用": <F rb="活用" rt="かつよう" />, "表": <F rb="表" rt="ひょう" />, "主語": <F rb="主語" rt="しゅご" />,
-        "形": <F rb="形" rt="かたち" />, "習慣": <F rb="習慣" rt="しゅうかん" />, "状態": <F rb="状態" rt="じょうたい" />,
-        "以外": <F rb="以外" rt="いがい" />, "特別": <F rb="特別" rt="とくべつ" />, "変": <F rb="変" rt="か" />,
-        "覚": <F rb="覚" rt="おぼ" />, "意味": <F rb="意味" rt="いみ" />, "足": <F rb="足" rt="た" />,
-        "置": <F rb="置" rt="お" />, "元": <F rb="元" rt="もと" />, "最初": <F rb="最初" rt="さいしょ" />,
-        "言葉": <F rb="言葉" rt="ことば" />, "否定": <F rb="否定" rt="ひてい" />, "構文": <F rb="構文" rt="こうぶん" />,
-        "獲得": <F rb="獲得" rt="かくとく" />, "単": <F rb="単" rt="たん" />, "例": <F rb="例" rt="れい" />,
-        "別": <F rb="別" rt="べつ" />, "机": <F rb="机" rt="つくえ" />, "総復習": <F rb="総復習" rt="そうふくしゅう" />
-    };
-    let parts = [t];
-    Object.keys(map).forEach(key => {
-        const newParts = [];
-        parts.forEach(part => {
-            if (typeof part === 'string') {
-                const split = part.split(key);
-                split.forEach((s, i) => { if (s) newParts.push(s); if (i < split.length - 1) newParts.push(map[key]); });
-            } else { newParts.push(part); }
-        });
-        parts = newParts;
-    });
-    return <span>{parts.map((p, i) => <React.Fragment key={i}>{p}</React.Fragment>)}</span>;
-};
+const T = ({ t }) => <span>{t}</span>;
 
 const speakEn = (text) => {
   try {
@@ -761,7 +734,7 @@ function Foundation({userData,setUserData,onExit}){
 
  return <main className="desk-study max-w-2xl mx-auto p-4 pb-20"><header className="flex flex-wrap gap-3 justify-between items-center mb-6"><button className={button} onClick={onExit}>ホーム</button><h1 className="text-xl font-black text-indigo-700">🌱 文のしくみ</h1><button className={button} onClick={()=>{setTable(!table);if(session&&!finished)setHelp(true);}}>まとめ表</button></header>
  {table&&<section className="bg-white p-4 rounded-2xl shadow mb-5"><ReferenceTable focus={q?.focus}/><button className={button+' mt-3'} onClick={()=>setTable(false)}>表をとじる</button></section>}
- {step===null?<><p className="mb-5">一つずつ練習しよう。好きな所からも始められるよ。確認で6問を自力で正解すると星1つ。3つが達成の目安です。日を空ける必要はありません。</p><div className="foundation-menu space-y-3">{FOUNDATION_STEPS.map((s,i)=><button key={s[1]} className={button+' w-full text-left flex justify-between'} onClick={()=>setStep(i)}><span>{i+1}. {s[0]}</span><span aria-label={`${progress[i]?.passes||0}つの星`}>{'★'.repeat(progress[i]?.passes||0)}{'☆'.repeat(3-(progress[i]?.passes||0))}</span></button>)}</div></>:!session?<section className="bg-white rounded-2xl p-6 shadow"><button className="text-indigo-600 mb-4" onClick={()=>setStep(null)}>← 項目一覧</button><h2 className="font-black text-2xl mb-3">{FOUNDATION_STEPS[step][0]}</h2><p className="mb-6">{FOUNDATION_STEPS[step][2]}</p><div className="flex gap-3 flex-wrap"><button className={button} onClick={()=>start('practice')}>練習する</button><button className={button} onClick={()=>start('check')}>自力で確認する</button></div><p className="text-sm mt-4">練習中は表を見てOK。確認中も助けは使えます。その問題は「助けを使ってできた」と記録します。</p></section>:finished?<section className="bg-white rounded-2xl p-6 text-center"><h2 className="text-2xl font-bold">{results.every(Boolean)?'よくできました！':'練習、おつかれさま！'}</h2><p className="my-4">自力の初答正解：{results.filter(Boolean).length} / 6</p><p>確認の星：{'★'.repeat(progress[step]?.passes||0)}{'☆'.repeat(3-(progress[step]?.passes||0))}</p><p className="my-4">{session.mode==='practice'?'練習では星を増やしません。準備ができたら確認へ。':results.every(Boolean)?'異なる例でもできるか、次のセットに挑戦しよう。':'間違えた所を練習してから、また確認できます。'}</p><button className={button} onClick={()=>{setSession(null);setFinished(false);}}>項目にもどる</button></section>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.mode==='practice'?'練習':'確認'} · {idx+1} / 6</span><button onClick={onExit}>中断してホームへ</button></div><progress className="question-meter" aria-label="今の問題" value={idx+1} max={session.questions.length}/><div className="question-spread"><div className="question-page"><h2 className="font-bold text-xl mb-3">{q.format==='arrange'?'文を組み立てよう':q.format==='input'?'英文を入力しよう':q.format==='meaning'?'日本語の意味に合う言葉は？':'場面に合う言葉を選ぼう'}</h2><QuestionPrompt>{q.jp}</QuestionPrompt>{q.scene&&<div className="bg-sky-50 rounded-xl p-4 mb-4"><div className="text-sm">{q.scene.near?'あなたの近く':'あなたから遠く'}に {q.scene.count}つ</div><div className={'flex items-center '+(q.scene.near?'gap-4':'justify-between')}><span className="text-3xl">🧒</span><span className={q.scene.near?'text-5xl':'text-3xl'} role="img" aria-label={`${q.scene.count}つのもの`}>{q.scene.emoji.repeat(q.scene.count)}</span></div></div>}{q.format!=='arrange'&&q.format!=='input'&&<p className="text-2xl font-bold mb-5">{q.sentence}</p>}
+ {step===null?<><p className="mb-5">一つずつ練習しよう。好きな所からも始められるよ。確認で6問を自力で正解すると星1つ。3つが達成の目安です。日を空ける必要はありません。</p><div className="foundation-menu space-y-3">{FOUNDATION_STEPS.map((s,i)=><button key={s[1]} className={button+' w-full text-left flex justify-between'} onClick={()=>setStep(i)}><span>{i+1}. {s[0]}</span><span aria-label={`${progress[i]?.passes||0}つの星`}>{'★'.repeat(progress[i]?.passes||0)}{'☆'.repeat(3-(progress[i]?.passes||0))}</span></button>)}</div></>:!session?<section className="foundation-intro rounded-2xl p-6 shadow"><button className="text-indigo-600 mb-4" onClick={()=>setStep(null)}>← 項目一覧</button><h2 className="font-black text-2xl mb-3">{FOUNDATION_STEPS[step][0]}</h2><p className="mb-6">{FOUNDATION_STEPS[step][2]}</p><div className="flex gap-3 flex-wrap"><button className={button} onClick={()=>start('practice')}>練習する</button><button className={button} onClick={()=>start('check')}>自力で確認する</button></div><p className="text-sm mt-4">練習中は表を見てOK。確認中も助けは使えます。その問題は「助けを使ってできた」と記録します。</p></section>:finished?<section className="practice-result rounded-2xl p-6 text-center"><span aria-hidden="true" className="block text-4xl mb-3">🌱</span><h2 className="text-2xl font-bold">{results.every(Boolean)?'よくできました！':'練習、おつかれさま！'}</h2><p className="my-4">自力の初答正解：{results.filter(Boolean).length} / 6</p><p>確認の星：{'★'.repeat(progress[step]?.passes||0)}{'☆'.repeat(3-(progress[step]?.passes||0))}</p><p className="my-4">{session.mode==='practice'?'練習では星を増やしません。準備ができたら確認へ。':results.every(Boolean)?'異なる例でもできるか、次のセットに挑戦しよう。':'間違えた所を練習してから、また確認できます。'}</p><button className={button} onClick={()=>{setSession(null);setFinished(false);}}>項目にもどる</button></section>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.mode==='practice'?'練習':'確認'} · {idx+1} / 6</span><button onClick={onExit}>中断してホームへ</button></div><progress className="question-meter" aria-label="今の問題" value={idx+1} max={session.questions.length}/><div className="question-spread"><div className="question-page"><h2 className="font-bold text-xl mb-3">{q.format==='arrange'?'文を組み立てよう':q.format==='input'?'英文を入力しよう':q.format==='meaning'?'日本語の意味に合う言葉は？':'場面に合う言葉を選ぼう'}</h2><QuestionPrompt>{q.jp}</QuestionPrompt>{q.scene&&<div className="bg-sky-50 rounded-xl p-4 mb-4"><div className="text-sm">{q.scene.near?'あなたの近く':'あなたから遠く'}に {q.scene.count}つ</div><div className={'flex items-center '+(q.scene.near?'gap-4':'justify-between')}><span className="text-3xl">🧒</span><span className={q.scene.near?'text-5xl':'text-3xl'} role="img" aria-label={`${q.scene.count}つのもの`}>{q.scene.emoji.repeat(q.scene.count)}</span></div></div>}{q.format!=='arrange'&&q.format!=='input'&&<p className="text-2xl font-bold mb-5">{q.sentence}</p>}
  </div><div className="answer-page">
  {(q.format==='choice'||q.format==='meaning')&&<ChoiceKeys options={q.options} onAnswer={check} answered={done} onNext={next} paused={table}/>}
  {(q.format==='choice'||q.format==='meaning')&&<div className="grid grid-cols-2 gap-3">{q.options.map((x,i)=><button disabled={done} key={x} className={button} onClick={()=>check(x)}><KeyNumber index={i}/>{x}</button>)}</div>}
@@ -856,7 +829,7 @@ function Collection({userData,setUserData,onExit,initialGallery=false}){
  function dismiss(){setResult(null);setDetail(null);busy.current=false;}
  useEffect(()=>{function key(e){if(e.key==='Escape'){dismiss();}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
  return <main className="max-w-3xl mx-auto p-4 pb-16"><header className="flex items-center justify-between gap-3 mb-5"><button className={btn} onClick={onExit}>学習にもどる</button><h1 className="font-black text-xl text-indigo-800">{gallery?'カード図鑑':'カードガチャ'}</h1><span className="font-bold text-amber-800">💰 {userData.coins}</span></header>
- <div className="grid grid-cols-2 gap-3 mb-4" aria-label="シリーズの選択">{[['old','旧シリーズ'],['new','新シリーズ']].map(([value,label])=><button key={value} aria-pressed={series===value} className={btn+(series===value?' !bg-indigo-600 !text-white':'')} onClick={()=>{setSeries(value);setError('');}}>{label}<span className="block text-sm mt-1">全{value==='old'?CARDS.length:NEW_CARDS.length}種類</span></button>)}</div>
+ <div className="grid grid-cols-2 gap-3 mb-4" aria-label="シリーズの選択">{[['old','旧シリーズ'],['new','新シリーズ']].map(([value,label])=><button key={value} aria-label={label} aria-pressed={series===value} className={btn+(series===value?' !bg-indigo-600 !text-white':'')} onClick={()=>{setSeries(value);setError('');}}>{label}<span className="block text-sm mt-1">全{value==='old'?CARDS.length:NEW_CARDS.length}種類</span></button>)}</div>
  <div className="flex justify-between items-center mb-4"><p className="font-bold">集めた種類：{count} / {cards.length}</p><button className="underline text-indigo-700 font-bold" onClick={()=>setGallery(!gallery)}>{gallery?'ガチャへ':'図鑑を見る'}</button></div>
  {!gallery?<section className="bg-white rounded-2xl p-5 shadow"><h2 className="text-xl font-bold mb-3">{series==='new'?'世界のすごいもの図鑑':'これまでの仲間たち'}</h2><p className="mb-4">{series==='new'?'恐竜・生き物・乗り物・宇宙・ファンタジーが、このガチャに入っています。':'以前にあつめたカードもそのまま残っています。'}</p><div className="grid grid-cols-2 gap-3 max-w-md mx-auto mb-5">{(series==='new'?[NEW_CARDS[0],NEW_CARDS[24]]:[CARDS[2],CARDS[20]]).map(c=><CollectibleCard key={c.id} card={c}/>)}</div><p className="text-center text-sm mb-3">見本のカードです。どのカードが出るかはお楽しみ。</p><button className="w-full bg-amber-400 text-amber-950 rounded-xl py-4 font-black text-lg disabled:opacity-50 focus:ring-4 focus:ring-amber-200" disabled={userData.coins<GACHA_COST} onClick={draw}>1回引く · {GACHA_COST}コイン</button>{userData.coins<GACHA_COST&&<p className="text-center mt-3">あと{GACHA_COST-userData.coins}コインで引けます。</p>}<p role="status">{error}</p><details className="mt-5 text-sm text-slate-600"><summary>レア度と出る確率</summary><p className="mt-2">N 45% ／ R 30% ／ SR 15% ／ SSR 7% ／ L 3%</p><p>同じレア度の中では、各カードが同じ確率で出ます。重複する場合もあります。重複は図鑑の種類数に加算されません。</p></details></section>:<><p className="text-sm mb-4">集めたカードを押すと大きく見られます。</p><div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">{cards.map(c=><button key={c.id} disabled={!owned.has(c.id)} aria-label={owned.has(c.id)?`${c.name}を大きく見る`:'未収集'} onClick={()=>setDetail(c)} className="text-left rounded-xl focus:ring-4 focus:ring-indigo-300"><CollectibleCard card={c} unknown={!owned.has(c.id)}/></button>)}</div></>}
  {(result||detail)&&<div role="dialog" aria-modal="true" aria-label={result?'ガチャの結果':'カードの詳細'} className="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 overflow-y-auto"><div className="w-full max-w-sm my-auto"><p className="text-center text-white text-xl font-black mb-3">{result?(result.fresh?'NEW！ はじめてのカード':'もう持っているカードです'):detail.name}</p><CollectibleCard card={result?.card||detail}/><button autoFocus className={btn+' w-full mt-4'} onClick={dismiss}>とじる</button><button className="block text-white underline text-center w-full mt-4" onClick={onExit}>学習にもどる</button></div></div>}
@@ -880,7 +853,7 @@ function App() {
 
   const [loaded, setLoaded] = useState(false);
   const [saveError,setSaveError]=useState(''),[saveBlocked,setSaveBlocked]=useState(false);
-  useEffect(()=>{const el=document.getElementById('save-status');el.textContent=saveError;el.hidden=!saveError;},[saveError]);
+  useEffect(()=>{const el=document.getElementById('save-status');el.textContent=readingText(saveError,true);el.hidden=!saveError;},[saveError]);
   const [userData, setUserData] = useState({
     coins: 0, ownedCards: ["c_cat"], lessonStats: {}, totalCorrect: 0, dailyPoints: { date: "", points: 0 }
   });
@@ -1003,7 +976,7 @@ function App() {
 
   // Save/Load
   const exportData = () => { const blob = new Blob([JSON.stringify(userData)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`english-save.json`; a.click(); };
-  const importData = (e) => { const f=e.target.files[0];if(!f)return;if(f.size>5*1024*1024){alert('保存ファイルが大きすぎます。');return;}const r=new FileReader();r.onload=ev=>{try{const data=readSave(JSON.parse(ev.target.result));setUserData(p=>({...p,resume:null,...data}));setSaveBlocked(false);setSaveError('');alert('記録を読み込みました。');}catch(err){alert('読み込めませんでした。'+err.message+' 今の記録は変更していません。');}};r.readAsText(f);e.target.value=''; };
+  const importData = (e) => { const f=e.target.files[0];if(!f)return;if(f.size>5*1024*1024){alert('セーブのファイルが大きすぎます。');return;}const r=new FileReader();r.onload=ev=>{try{const data=readSave(JSON.parse(ev.target.result));setUserData(p=>({...p,resume:null,...data}));setSaveBlocked(false);setSaveError('');alert('記録を読みこみました。');}catch(err){alert('読みこめませんでした。'+readingText(err.message,true)+' 今の記録はそのままです。');}};r.readAsText(f);e.target.value=''; };
   const resetData = () => { if(confirm("データを消しますか？")) { localStorage.removeItem(LS_KEY); window.location.reload(); } };
 
   // --- Render Helpers ---
@@ -1058,7 +1031,7 @@ function App() {
                 <section className="desk-lessons"><h2 className="text-lg font-bold mb-3">れんしゅうをえらぶ</h2>
                 <div className="grid grid-cols-2 gap-2 mb-5">
                     {LESSON_GROUPS.map(g => (
-                        <button key={g.id} onClick={() => setActiveTab(g.id)} className={`px-2 py-3 rounded-full justify-center font-bold text-sm whitespace-nowrap transition-all flex items-center gap-1 ${activeTab===g.id ? g.bg+' '+g.text+' ring-2 ring-offset-2 ring-'+g.text.split('-')[1]+'-300 shadow-md scale-105' : 'bg-white text-slate-400 border border-slate-200'}`}>
+                        <button key={g.id} aria-label={g.name} onClick={() => setActiveTab(g.id)} className={`px-2 py-3 rounded-full justify-center font-bold text-sm whitespace-nowrap transition-all flex items-center gap-1 ${activeTab===g.id ? g.bg+' '+g.text+' ring-2 ring-offset-2 ring-'+g.text.split('-')[1]+'-300 shadow-md scale-105' : 'bg-white text-slate-400 border border-slate-200'}`}>
                             <span>{g.icon}</span> {g.name}
                         </button>
                     ))}
