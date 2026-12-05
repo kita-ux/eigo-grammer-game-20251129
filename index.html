@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小学2年生向け 英語文法あそび v15.0</title>
+    <title>小学2年生向け 英語文法あそび v16.0</title>
     
     <!-- 1. Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -70,10 +70,13 @@
         [role="dialog"] .card-nameplate p {font-size:15px;}
         .card-nameplate p {font-family:Georgia,serif;font-size:12px;margin-top:3px;line-height:1.2;overflow-wrap:anywhere;}
         @media (prefers-reduced-motion: reduce) { *,*::before,*::after {animation:none!important;transition:none!important;} }
+        .learning-welcome {background:linear-gradient(125deg,#e0e7ff,#e0f2fe 65%,#ecfdf5);border:1px solid #c7d2fe;border-radius:24px;padding:22px;box-shadow:0 8px 22px #3730a30b;}
+        .learning-welcome button:focus-visible {outline:4px solid #a5b4fc;outline-offset:3px;}
     </style>
 </head>
 <body class="bg-pattern text-slate-800">
 
+    <div id="save-status" role="alert" hidden style="position:sticky;top:0;z-index:100;background:#fff1c2;color:#713f12;padding:12px;text-align:center"></div>
     <div id="root"></div>
 
     <script src="curriculum-data.js"></script>
@@ -147,7 +150,7 @@ const getTodayString = () => {
 const LS_KEY = "eigoAppS2_v12_6";
 const QUESTIONS_PER_SET = 10;
 const MAX_STARS = 3;
-const GACHA_COST = 200;
+const GACHA_COST = 120;
 
 // --- Data: Hint Tables ---
 const HINT_TABLES = {
@@ -647,17 +650,48 @@ function ReferenceTable({focus}){
  const cell=x=><span className={focus&&x.toLowerCase()===focus.toLowerCase()?'bg-yellow-200 text-slate-900 font-black p-1 rounded':''}>{x}</span>;
  return <div className="space-y-5 text-sm"><p>黄色は今の問題に関係する言葉。まだ習っていない所は、今は覚えなくて大丈夫。</p><div className="overflow-x-auto"><table className="w-full text-left"><caption className="font-bold mb-2">人を表す言葉の地図</caption><thead><tr>{['だれ','〜は','〜の','〜を・に','〜のもの'].map(x=><th key={x} className="p-2 border-b">{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r[0]}>{r.map((x,i)=><td key={i} className="p-2 border-b">{cell(x)}</td>)}</tr>)}</tbody></table></div><table className="w-full text-center"><caption className="font-bold mb-2">数 × 距離</caption><thead><tr><th></th><th>近く</th><th>遠く</th></tr></thead><tbody><tr><th>1つ → is</th><td>{cell('This')}</td><td>{cell('That')}</td></tr><tr><th>複数 → are</th><td>{cell('These')}</td><td>{cell('Those')}</td></tr></tbody></table><p className="p-3 bg-pink-50">{cell('I')} → am ／ {cell('You')}・We・They → are<br/>{cell('He')}・{cell('She')}・This・That → is</p><div className="p-3 bg-sky-50"><p><b>文の組み立て</b></p><p>She（だれ）｜is（つなぐ）｜my sister（どんな人）.</p><p>She（だれが）｜likes（どうする）｜cats（なにを）.</p><p className="mt-2">my sister は She の説明。cats は「好き」の対象。同じ役割ではないよ。</p></div></div>;
 }
+const REWARD = { first:5, supported:2, newStar:20 };
+function awardLearning(prev,amount,id,correct=0){
+ if(id&&(prev.rewardReceipts||[]).includes(id))return prev;
+ const date=getTodayString(),points=prev.dailyPoints?.date===date?prev.dailyPoints.points:0;
+ return {...prev,coins:prev.coins+amount,totalCorrect:prev.totalCorrect+correct,dailyPoints:{date,points:points+amount},rewardReceipts:[...(prev.rewardReceipts||[]),id].filter(Boolean).slice(-500)};
+}
+function readSave(value){
+ if(!value||Array.isArray(value)||typeof value!=='object')throw Error('保存データの形式が違います。');
+ const check=(x,depth=0)=>{if(depth>30)throw Error('保存データが複雑すぎます。');if(x&&typeof x==='object')for(const k of Object.keys(x)){if(['__proto__','constructor','prototype'].includes(k))throw Error('保存データの形式が違います。');check(x[k],depth+1);}};check(value);
+ for(const k of ['coins','totalCorrect'])if(value[k]!==undefined&&(!Number.isFinite(value[k])||value[k]<0||!Number.isInteger(value[k])))throw Error('コイン・正解数の形式が違います。');
+ if(value.ownedCards!==undefined&&(!Array.isArray(value.ownedCards)||value.ownedCards.some(x=>typeof x!=='string')))throw Error('カード記録の形式が違います。');
+ for(const k of ['lessonStats','foundation','masteryV2'])if(value[k]!==undefined&&(!value[k]||Array.isArray(value[k])||typeof value[k]!=='object'))throw Error('学習記録の形式が違います。');
+ if(value.dailyPoints&&(!Number.isFinite(value.dailyPoints.points)||value.dailyPoints.points<0||typeof value.dailyPoints.date!=='string'))throw Error('今日の記録の形式が違います。');
+ if(value.rewardReceipts&&(!Array.isArray(value.rewardReceipts)||value.rewardReceipts.some(x=>typeof x!=='string')))throw Error('報酬記録の形式が違います。');
+ const safe={};for(const k of ['coins','totalCorrect','ownedCards','dailyPoints','lessonStats','foundation','masteryV2','rewardReceipts','resume','lastLearning'])if(value[k]!==undefined)safe[k]=value[k];
+ for(const lesson of Object.values(safe.lessonStats||{})){if(!lesson||typeof lesson!=='object')throw Error('単元記録の形式が違います。');for(const mode of ['choice','arrange'])if(lesson[mode]&&(!Number.isFinite(lesson[mode].stars)||lesson[mode].stars<0))throw Error('星の記録が不正です。');}
+ for(const item of Object.values(safe.masteryV2||{})){if(!item||typeof item!=='object')throw Error('達成記録が不正です。');for(const stage of Object.values(item.stages||{}))for(const ids of Object.values(stage)){if(!Array.isArray(ids)||ids.some(n=>!Number.isInteger(n)||n<0))throw Error('達成記録が不正です。');}}
+ if(safe.lastLearning&&(!['foundation','curriculum','legacy'].includes(safe.lastLearning.kind)||(safe.lastLearning.kind!=='foundation'&&!LESSONS.some(l=>l.id===safe.lastLearning.lessonId))))safe.lastLearning=null;
+ if(safe.resume){const r=safe.resume;
+ const validKind=['foundation','curriculum','legacy'].includes(r.kind);
+ const validLocation=r.kind==='foundation'?Number.isInteger(r.step)&&r.step>=0&&r.step<FOUNDATION_STEPS.length:LESSONS.some(l=>l.id===r.lessonId);
+ if(!validKind||!validLocation||(r.kind==='legacy'&&!r.quizState)||(r.kind!=='legacy'&&(typeof r.session?.id!=='string'||!Array.isArray(r.picked)||!Array.isArray(r.results)))){safe.resume=null;return safe;}
+ if(!r.session||!Array.isArray(r.session.questions)||!r.session.questions.length||r.session.questions.length>20||!Number.isInteger(r.index)||r.index<0||r.index>=r.session.questions.length||r.session.questions.some(q=>!q||typeof q.jp!=='string'||typeof (q.en||q.full)!=='string'))safe.resume=null;}
+ return safe;
+}
+function cCovered(group,ids=[]){return new Set(ids.map(i=>group.examples[i]?.family??(i%4))).size;}
+
 function Foundation({userData,setUserData,onExit}){
- const [step,setStep]=useState(null),[session,setSession]=useState(null),[idx,setIdx]=useState(0),[answer,setAnswer]=useState(''),[picked,setPicked]=useState([]),[feedback,setFeedback]=useState(''),[done,setDone]=useState(false),[help,setHelp]=useState(false),[table,setTable]=useState(false),[missed,setMissed]=useState(false),[results,setResults]=useState([]),[finished,setFinished]=useState(false);
+ const saved=userData.resume?.kind==='foundation'?userData.resume:null;
+ const [step,setStep]=useState(saved?.step??null),[session,setSession]=useState(saved?.session??null),[idx,setIdx]=useState(saved?.index??0),[answer,setAnswer]=useState(saved?.answer??''),[picked,setPicked]=useState(saved?.picked??[]),[feedback,setFeedback]=useState(saved?.feedback??''),[done,setDone]=useState(saved?.done??false),[help,setHelp]=useState(saved?.help??false),[table,setTable]=useState(false),[missed,setMissed]=useState(saved?.missed??false),[results,setResults]=useState(saved?.results??[]),[finished,setFinished]=useState(false);
+ useEffect(()=>{if(session&&!finished)setUserData(p=>({...p,resume:{kind:'foundation',step,session,index:idx,answer,picked,feedback,done,help,missed,results},lastLearning:{kind:'foundation',step}}));},[session,idx,answer,picked,feedback,done,help,missed,results,finished,step]);
  const progress=userData.foundation||{}, q=session?.questions[idx];
  const button='px-4 py-3 rounded-xl border-2 border-indigo-200 bg-white font-bold hover:bg-indigo-50 focus:ring-4 focus:ring-indigo-200';
- function start(mode){const stats=progress[step]||{};const round=stats.attempts||0;const questions=foundationQuestions(step,round).map((q,i)=>({...q,format:i%3===2?'arrange':i%3===1?'meaning':'choice',tokens:shuffle(q.full.replace(/[.?!]/g,'').split(' ')),options:shuffle([...new Set(q.choices)])}));setSession({mode,questions});setIdx(0);setResults([]);setFinished(false);reset();setUserData(p=>({...p,foundation:{...p.foundation,[step]:{...(p.foundation?.[step]||{}),attempts:round+1}}}));}
+ function start(mode){const stats=progress[step]||{};const round=stats.attempts||0;const questions=foundationQuestions(step,round).map((q,i)=>({...q,format:i%3===2?'arrange':i%3===1?'meaning':'choice',tokens:shuffle(q.full.replace(/[.?!]/g,'').split(' ')),options:shuffle([...new Set(q.choices)])}));setSession({id:crypto.randomUUID(),mode,questions});setIdx(0);setResults([]);setFinished(false);reset();setUserData(p=>({...p,foundation:{...p.foundation,[step]:{...(p.foundation?.[step]||{}),attempts:round+1}}}));}
  function reset(){setAnswer('');setPicked([]);setFeedback('');setDone(false);setHelp(false);setTable(false);setMissed(false);}
  function check(value){if(done)return;const expected=q.format==='arrange'||q.format==='input'?q.full:q.answer;const norm=x=>x.trim().replace(/[.?!]/g,'').replace(/\s+/g,' ').toLowerCase();if(norm(value)===norm(expected)){setDone(true);setFeedback(missed?'できたね！ どこを直したか文を読もう。':'できたね！');}else{setMissed(true);setFeedback(q.hint+' もう一度やってみよう。');}}
- function next(){const scores=[...results,!missed&&!help];setResults(scores);if(idx===session.questions.length-1){const passed=scores.every(Boolean);const signature=session.questions.map(x=>x.full).sort().join('|');setUserData(p=>{const old=p.foundation?.[step]||{};const newPass=session.mode==='check'&&passed&&!(old.passedSets||[]).includes(signature);return {...p,coins:p.coins+scores.filter(Boolean).length*5,foundation:{...p.foundation,[step]:{...old,passes:Math.min(3,(old.passes||0)+(newPass?1:0)),passedSets:newPass?[...(old.passedSets||[]),signature]:(old.passedSets||[]),lastScore:scores.filter(Boolean).length}}};});setFinished(true);}else{setIdx(idx+1);reset();}}
+ function next(){if(!done)return;const clean=!missed&&!help,scores=[...results,clean];setResults(scores);const last=idx===session.questions.length-1;
+ setUserData(p=>{let next=awardLearning(p,clean?REWARD.first:REWARD.supported,`${session.id}:${idx}`,1);const old=p.foundation?.[step]||{};if(last){const signature=session.questions.map(x=>x.full).sort().join('|');const newPass=session.mode==='check'&&scores.every(Boolean)&&(old.passes||0)<3&&!(old.passedSets||[]).includes(signature);if(newPass)next=awardLearning(next,REWARD.newStar,`star:foundation:${step}:${(old.passes||0)+1}`);next={...next,foundation:{...next.foundation,[step]:{...old,passes:Math.min(3,(old.passes||0)+(newPass?1:0)),passedSets:newPass?[...(old.passedSets||[]),signature]:(old.passedSets||[]),lastScore:scores.filter(Boolean).length}}};}return {...next,resume:null};});if(last){setFinished(true);}else{setIdx(idx+1);reset();}}
+
  return <main className="max-w-2xl mx-auto p-4 pb-20"><header className="flex flex-wrap gap-3 justify-between items-center mb-6"><button className={button} onClick={onExit}>ホーム</button><h1 className="text-xl font-black text-indigo-700">🌱 文のしくみ</h1><button className={button} onClick={()=>{setTable(!table);if(session&&!finished)setHelp(true);}}>まとめ表</button></header>
  {table&&<section className="bg-white p-4 rounded-2xl shadow mb-5"><ReferenceTable focus={q?.focus}/><button className={button+' mt-3'} onClick={()=>setTable(false)}>表をとじる</button></section>}
- {step===null?<><p className="mb-5">一つずつ練習しよう。好きな所からも始められるよ。確認で6問を自力で正解すると星1つ。3つが達成の目安です。日を空ける必要はありません。</p><div className="space-y-3">{FOUNDATION_STEPS.map((s,i)=><button key={s[1]} className={button+' w-full text-left flex justify-between'} onClick={()=>setStep(i)}><span>{i+1}. {s[0]}</span><span aria-label={`${progress[i]?.passes||0}つの星`}>{'★'.repeat(progress[i]?.passes||0)}{'☆'.repeat(3-(progress[i]?.passes||0))}</span></button>)}</div></>:!session?<section className="bg-white rounded-2xl p-6 shadow"><button className="text-indigo-600 mb-4" onClick={()=>setStep(null)}>← 項目一覧</button><h2 className="font-black text-2xl mb-3">{FOUNDATION_STEPS[step][0]}</h2><p className="mb-6">{FOUNDATION_STEPS[step][2]}</p><div className="flex gap-3 flex-wrap"><button className={button} onClick={()=>start('practice')}>練習する</button><button className={button} onClick={()=>start('check')}>自力で確認する</button></div><p className="text-sm mt-4">練習中は表を見てOK。確認中も助けは使えます。その問題は「助けを使ってできた」と記録します。</p></section>:finished?<section className="bg-white rounded-2xl p-6 text-center"><h2 className="text-2xl font-bold">{results.every(Boolean)?'よくできました！':'練習、おつかれさま！'}</h2><p className="my-4">自力の初答正解：{results.filter(Boolean).length} / 6</p><p>確認の星：{'★'.repeat(progress[step]?.passes||0)}{'☆'.repeat(3-(progress[step]?.passes||0))}</p><p className="my-4">{session.mode==='practice'?'練習では星を増やしません。準備ができたら確認へ。':results.every(Boolean)?'異なる例でもできるか、次のセットに挑戦しよう。':'間違えた所を練習してから、また確認できます。'}</p><button className={button} onClick={()=>{setSession(null);setFinished(false);}}>項目にもどる</button></section>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.mode==='practice'?'練習':'確認'} · {idx+1} / 6</span><button onClick={()=>{setSession(null);reset();}}>中断して戻る</button></div><h2 className="font-bold text-xl mb-3">{q.format==='arrange'?'文を組み立てよう':q.format==='input'?'英文を入力しよう':q.format==='meaning'?'日本語の意味に合う言葉は？':'場面に合う言葉を選ぼう'}</h2>{q.scene&&<div className="bg-sky-50 rounded-xl p-4 mb-4"><div className="text-sm">{q.scene.near?'あなたの近く':'あなたから遠く'}に {q.scene.count}つ</div><div className={'flex items-center '+(q.scene.near?'gap-4':'justify-between')}><span className="text-3xl">🧒</span><span className={q.scene.near?'text-5xl':'text-3xl'} role="img" aria-label={`${q.scene.count}つのもの`}>{q.scene.emoji.repeat(q.scene.count)}</span></div></div>}<p className="mb-3">{q.jp}</p>{q.format!=='arrange'&&q.format!=='input'&&<p className="text-2xl font-bold mb-5">{q.sentence}</p>}
+ {step===null?<><p className="mb-5">一つずつ練習しよう。好きな所からも始められるよ。確認で6問を自力で正解すると星1つ。3つが達成の目安です。日を空ける必要はありません。</p><div className="space-y-3">{FOUNDATION_STEPS.map((s,i)=><button key={s[1]} className={button+' w-full text-left flex justify-between'} onClick={()=>setStep(i)}><span>{i+1}. {s[0]}</span><span aria-label={`${progress[i]?.passes||0}つの星`}>{'★'.repeat(progress[i]?.passes||0)}{'☆'.repeat(3-(progress[i]?.passes||0))}</span></button>)}</div></>:!session?<section className="bg-white rounded-2xl p-6 shadow"><button className="text-indigo-600 mb-4" onClick={()=>setStep(null)}>← 項目一覧</button><h2 className="font-black text-2xl mb-3">{FOUNDATION_STEPS[step][0]}</h2><p className="mb-6">{FOUNDATION_STEPS[step][2]}</p><div className="flex gap-3 flex-wrap"><button className={button} onClick={()=>start('practice')}>練習する</button><button className={button} onClick={()=>start('check')}>自力で確認する</button></div><p className="text-sm mt-4">練習中は表を見てOK。確認中も助けは使えます。その問題は「助けを使ってできた」と記録します。</p></section>:finished?<section className="bg-white rounded-2xl p-6 text-center"><h2 className="text-2xl font-bold">{results.every(Boolean)?'よくできました！':'練習、おつかれさま！'}</h2><p className="my-4">自力の初答正解：{results.filter(Boolean).length} / 6</p><p>確認の星：{'★'.repeat(progress[step]?.passes||0)}{'☆'.repeat(3-(progress[step]?.passes||0))}</p><p className="my-4">{session.mode==='practice'?'練習では星を増やしません。準備ができたら確認へ。':results.every(Boolean)?'異なる例でもできるか、次のセットに挑戦しよう。':'間違えた所を練習してから、また確認できます。'}</p><button className={button} onClick={()=>{setSession(null);setFinished(false);}}>項目にもどる</button></section>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.mode==='practice'?'練習':'確認'} · {idx+1} / 6</span><button onClick={onExit}>中断してホームへ</button></div><h2 className="font-bold text-xl mb-3">{q.format==='arrange'?'文を組み立てよう':q.format==='input'?'英文を入力しよう':q.format==='meaning'?'日本語の意味に合う言葉は？':'場面に合う言葉を選ぼう'}</h2>{q.scene&&<div className="bg-sky-50 rounded-xl p-4 mb-4"><div className="text-sm">{q.scene.near?'あなたの近く':'あなたから遠く'}に {q.scene.count}つ</div><div className={'flex items-center '+(q.scene.near?'gap-4':'justify-between')}><span className="text-3xl">🧒</span><span className={q.scene.near?'text-5xl':'text-3xl'} role="img" aria-label={`${q.scene.count}つのもの`}>{q.scene.emoji.repeat(q.scene.count)}</span></div></div>}<p className="mb-3">{q.jp}</p>{q.format!=='arrange'&&q.format!=='input'&&<p className="text-2xl font-bold mb-5">{q.sentence}</p>}
  {(q.format==='choice'||q.format==='meaning')&&<div className="grid grid-cols-2 gap-3">{q.options.map(x=><button disabled={done} key={x} className={button} onClick={()=>check(x)}>{x}</button>)}</div>}
  {q.format==='arrange'&&<><div className="min-h-[60px] p-3 bg-indigo-50 rounded-xl mb-3 text-xl">{picked.map(i=>q.tokens[i]).join(' ')||'下の言葉を順番に押そう'}</div><div className="flex flex-wrap gap-2">{q.tokens.map((x,i)=><button key={i} className={button} disabled={done||picked.includes(i)} onClick={()=>setPicked([...picked,i])}>{x}</button>)}</div><div className="flex gap-3 mt-4"><button className={button} disabled={done} onClick={()=>setPicked([])}>並べ直す</button><button className={button} disabled={done||picked.length!==q.tokens.length} onClick={()=>check(picked.map(i=>q.tokens[i]).join(' '))}>答え合わせ</button></div>{session.mode==='practice'&&!done&&<button className="mt-4 underline" onClick={()=>{setSession({...session,questions:session.questions.map((x,i)=>i===idx?{...x,format:'input'}:x)});}}>自分で入力に挑戦（任意）</button>}</>}
  {q.format==='input'&&<form onSubmit={e=>{e.preventDefault();check(answer);}}><label className="block">英文<input autoCapitalize="none" spellCheck="false" className="border-2 rounded-lg p-3 w-full my-3" value={answer} onChange={e=>setAnswer(e.target.value)} disabled={done}/></label><button className={button} disabled={done||!answer.trim()}>答え合わせ</button></form>}
@@ -667,7 +701,7 @@ function Foundation({userData,setUserData,onExit}){
 
 const MASTER_LABELS=['意味が分かる','文を作れる','別の例でも使える'];
 const cNorm=s=>s.trim().toLowerCase().replace(/’/g,"'").replace(/\b(isn't|aren't|wasn't|weren't|don't|doesn't|didn't|can't|i'm|you're|he's|she's|they're|we're)\b/g,x=>({"isn't":'is not',"aren't":'are not',"wasn't":'was not',"weren't":'were not',"don't":'do not',"doesn't":'does not',"didn't":'did not',"can't":'cannot',"i'm":'i am',"you're":'you are',"he's":'he is',"she's":'she is',"they're":'they are',"we're":'we are'})[x]).replace(/[.,?!]/g,'').replace(/\s+/g,' ');
-function cComplete(groups,stage){return groups.every((_,i)=>(stage?.[i]||[]).length>=4);}
+function cComplete(groups,stage){return groups.every((g,i)=>cCovered(g,stage?.[i])>=4);}
 function cDistractors(id,q,groups){
  const grammar={am:['is','are','was'],is:['am','are','was'],are:['am','is','were'],was:['were','is','are'],were:['was','are','is'],Am:['Is','Are','Do'],Is:['Are','Does','Was'],Are:['Is','Do','Were'],Do:['Does','Did','Is'],Does:['Do','Did','Is'],Did:['Do','Does','Was'],can:['cannot','must','may'],cannot:['can','must','may'],Can:['Does','Is','Must'],May:['Must','Do','Am'],must:['can','may','is'],not:['no','is','do']};
  if(id==='preposition')return ['on','in','under','by'];
@@ -682,15 +716,21 @@ function cDistractors(id,q,groups){
 }
 function cQuestions(id,stage,practice,topic,stats={}){
  const groups=CURRICULUM[id];let rows=[];
- groups.forEach((g,gi)=>{if(practice&&gi!==topic)return;const indices=stage===2?[4,5,6,7]:[0,1,2,3];indices.forEach(ei=>{const x=g.examples[ei];rows.push({...x,gi,ei,rule:g.rule,label:g.label,format:practice?(ei%2?'build':'cloze'):stage===0?'meaning':stage===1?'build':ei%2?'build':'cloze'});});});
- const known=stats.stages?.[stage]||{};rows=shuffle(rows).sort((a,b)=>((known[a.gi]||[]).includes(a.ei)?1:0)-((known[b.gi]||[]).includes(b.ei)?1:0));
- const selected=rows.slice(0,6);
+ groups.forEach((g,gi)=>{if(practice&&gi!==topic)return;const indices=g.examples.map((x,i)=>i).filter(i=>(g.examples[i].phase|| (i>=4?'transfer':'practice'))===(stage===2?'transfer':'practice')); indices.forEach(ei=>{const x=g.examples[ei];rows.push({...x,gi,ei,rule:g.rule,label:g.label,format:practice?(ei%2?'build':'cloze'):stage===0?'meaning':stage===1?'build':ei%2?'build':'cloze'});});});
+ const known=stats.stages?.[stage]||{},recent=stats.recent||[];
+ const covered=q=>(known[q.gi]||[]).some(i=>(groups[q.gi].examples[i]?.family??i%4)===(q.family??q.ei%4));
+ rows=shuffle(rows).sort((a,b)=>Number(covered(a))-Number(covered(b)) || Number(recent.includes(`${a.gi}:${a.ei}`))-Number(recent.includes(`${b.gi}:${b.ei}`)));
+ const selected=[],families=new Set(),texts=new Set();
+ for(const q of rows){const f=`${q.gi}:${q.family??q.ei%4}`;if(families.has(f)||texts.has(q.en+'|'+q.jp))continue;selected.push(q);families.add(f);texts.add(q.en+'|'+q.jp);if(selected.length===6)break;}
+ if(practice)for(const q of rows){if(selected.length===6)break;if(!texts.has(q.en+'|'+q.jp)){selected.push(q);texts.add(q.en+'|'+q.jp);}}
  return selected.map(q=>{
   const pool=groups.flatMap(g=>g.examples).filter(x=>x.en!==q.en&&x.jp!==q.jp);
   const answers=q.format==='meaning'?[q.en,...shuffle([...new Set(pool.map(x=>x.en))]).slice(0,3)]:[q.answer,...shuffle([...new Set(cDistractors(id,q,groups))].filter(x=>x!==q.answer)).slice(0,3)];
-  return {...q,options:shuffle(answers),tokens:shuffle(q.en.replace(/[.?!,]/g,'').split(' '))};
+  let scenes=null;if(q.scene&&['position','distance'].includes(q.scene.kind)&&stage===0&&q.ei%2===0){const source=q.scene;const alternatives=source.kind==='position'?['on','in','under','by'].map(rel=>({...source,rel})):[{...source,near:true,count:1},{...source,near:false,count:1},{...source,near:true,count:source.count>1?source.count:3},{...source,near:false,count:source.count>1?source.count:3}];scenes=shuffle(alternatives);}
+  return {...q,format:scenes?'scene':q.format,sceneOptions:scenes,sceneAnswer:scenes?String(scenes.findIndex(x=>q.scene.kind==='position'?x.rel===q.scene.rel:x.near===q.scene.near&&x.count===q.scene.count)):null,options:shuffle(answers),tokens:shuffle(q.en.replace(/[.?!,]/g,'').split(' '))};
  });
 }
+const WORD_MEANINGS={I:'わたし',you:'あなた',he:'彼',she:'彼女',we:'わたしたち',they:'彼ら',book:'本',notebook:'ノート',pen:'ペン',pencil:'鉛筆',marker:'マーカー',cat:'猫',dog:'犬',rabbit:'うさぎ',happy:'うれしい',sad:'悲しい',kind:'親切',brave:'勇敢',tired:'疲れている',hungry:'おなかがすいている',busy:'忙しい',sleepy:'眠い',school:'学校',library:'図書館',park:'公園',home:'家',yesterday:'昨日',now:'今',English:'英語',Japanese:'日本語',French:'フランス語',soccer:'サッカー',tennis:'テニス',baseball:'野球',basketball:'バスケットボール',box:'箱',bag:'かばん',backpack:'リュック',basket:'かご',cup:'コップ',swim:'泳ぐ',sing:'歌う',cook:'料理する',run:'走る',play:'する・遊ぶ',like:'好き',have:'持つ',study:'勉強する',read:'読む',watch:'見る',make:'作る',write:'書く',go:'行く',come:'来る',eat:'食べる',buy:'買う',see:'見る',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9'};
 function GrammarScene({scene}){
  if(!scene)return null;
  if(scene.kind==='activity')return <figure className="bg-sky-50 rounded-xl p-4 my-3 text-center"><div className="text-5xl my-3" role="img" aria-label={scene.caption}>{scene.emoji}</div><figcaption>{scene.caption}</figcaption></figure>;
@@ -700,23 +740,26 @@ function GrammarScene({scene}){
 }
 function Curriculum({lessonId,userData,setUserData,onExit,onLegacy}){
  const groups=CURRICULUM[lessonId],lesson=LESSONS.find(x=>x.id===lessonId),stats=userData.masteryV2?.[lessonId]||{};
- const [topic,setTopic]=useState(0),[session,setSession]=useState(null),[index,setIndex]=useState(0),[picked,setPicked]=useState([]),[text,setText]=useState(''),[input,setInput]=useState(false),[feedback,setFeedback]=useState(''),[wrong,setWrong]=useState(false),[help,setHelp]=useState(false),[done,setDone]=useState(false),[reference,setReference]=useState(false),[outcome,setOutcome]=useState(null),[results,setResults]=useState([]);
+ const saved=userData.resume?.kind==='curriculum'&&userData.resume.lessonId===lessonId?userData.resume:null;
+ const [topic,setTopic]=useState(saved?.topic??0),[session,setSession]=useState(saved?.session??null),[index,setIndex]=useState(saved?.index??0),[picked,setPicked]=useState(saved?.picked??[]),[text,setText]=useState(saved?.text??''),[input,setInput]=useState(saved?.input??false),[feedback,setFeedback]=useState(saved?.feedback??''),[wrong,setWrong]=useState(saved?.wrong??false),[help,setHelp]=useState(saved?.help??false),[done,setDone]=useState(saved?.done??false),[reference,setReference]=useState(false),[outcome,setOutcome]=useState(null),[results,setResults]=useState(saved?.results??[]);
+ useEffect(()=>{if(session)setUserData(p=>({...p,resume:{kind:'curriculum',lessonId,topic,session,index,picked,text,input,feedback,wrong,help,done,results},lastLearning:{kind:'curriculum',lessonId}}));},[session,index,picked,text,input,feedback,wrong,help,done,results,topic]);
  const q=session?.questions[index],btn='px-4 py-3 border-2 border-indigo-200 rounded-xl bg-white font-bold hover:bg-indigo-50 disabled:opacity-40 focus:ring-4 focus:ring-indigo-200';
  function reset(){setPicked([]);setText('');setInput(false);setFeedback('');setWrong(false);setHelp(false);setDone(false);setReference(false);}
- function start(stage,practice){setSession({stage,practice,questions:cQuestions(lessonId,stage,practice,topic,stats)});setIndex(0);setOutcome(null);setResults([]);reset();}
- function check(value){if(done)return;const expected=q.format==='cloze'&&!input?q.answer:q.en;if(cNorm(value)===cNorm(expected)||(input&&q.en.startsWith('May I ')&&['Can','Could'].some(w=>cNorm(value)===cNorm(q.en.replace(/^May/,w))))){setDone(true);setFeedback(wrong?'直せたね。お手本と見比べよう。':'正解！ 文の意味も確かめよう。');}else{setWrong(true);setFeedback(`もう一度。${q.rule}`);}}
+ function start(stage,practice){setSession({id:crypto.randomUUID(),stage,practice,questions:cQuestions(lessonId,stage,practice,topic,stats)});setIndex(0);setOutcome(null);setResults([]);reset();}
+ function check(value){if(done)return;const expected=q.format==='scene'?q.sceneAnswer:q.format==='cloze'&&!input?q.answer:q.en;if(cNorm(value)===cNorm(expected)||(input&&q.en.startsWith('May I ')&&['Can','Could'].some(w=>cNorm(value)===cNorm(q.en.replace(/^May/,w))))){setDone(true);setFeedback(wrong?'直せたね。お手本と見比べよう。':'正解！ 文の意味も確かめよう。');}else{setWrong(true);setFeedback(`もう一度。${q.rule}`);}}
  function next(){if(!done)return;const clean=!wrong&&!help;const row={gi:q.gi,ei:q.ei,clean};const all=[...results,row];setResults(all);
- setUserData(prev=>{const old=prev.masteryV2?.[lessonId]||{};const stages={...old.stages};const record={...(stages[session.stage]||{})};if(!session.practice&&clean)record[q.gi]=[...new Set([...(record[q.gi]||[]),q.ei])];if(!session.practice)stages[session.stage]=record;const mistakes={...old.mistakes};if(!clean)mistakes[q.gi]=(mistakes[q.gi]||0)+1;return {...prev,coins:prev.coins+(clean?5:2),totalCorrect:prev.totalCorrect+1,masteryV2:{...prev.masteryV2,[lessonId]:{...old,stages,mistakes}}};});
+ setUserData(prev=>{const old=prev.masteryV2?.[lessonId]||{};const stages={...old.stages};const record={...(stages[session.stage]||{})};const wasComplete=cComplete(groups,record);if(!session.practice&&clean)record[q.gi]=[...new Set([...(record[q.gi]||[]),q.ei])];if(!session.practice)stages[session.stage]=record;const mistakes={...old.mistakes};if(!clean)mistakes[q.gi]=(mistakes[q.gi]||0)+1;let next=awardLearning(prev,clean?REWARD.first:REWARD.supported,`${session.id}:${index}`,1);if(!session.practice&&!wasComplete&&cComplete(groups,record))next=awardLearning(next,REWARD.newStar,`star:curriculum:${lessonId}:${session.stage}`);return {...next,resume:null,masteryV2:{...next.masteryV2,[lessonId]:{...old,stages,mistakes,recent:[...(old.recent||[]),`${q.gi}:${q.ei}`].slice(-30)}}};});
  if(index+1===session.questions.length){setOutcome(all);setSession(null);}else{setIndex(index+1);reset();}}
  return <main className="max-w-2xl mx-auto p-4 pb-20"><header className="flex gap-3 items-center justify-between mb-5"><button className={btn} onClick={onExit}>ホーム</button><h1 className="font-black text-xl">{lesson.name}</h1><button className={btn} onClick={()=>{setReference(!reference);if(session)setHelp(true);}}>まとめ表</button></header>
  {reference&&<section className="bg-white rounded-2xl p-4 mb-4 shadow"><h2 className="text-xl font-bold mb-3">{lesson.name} の地図</h2><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">項目</th><th className="p-2">しくみと例</th></tr></thead><tbody>{groups.map((g,i)=><tr key={i} className={q?.gi===i?'bg-yellow-100':'border-t'}><th className="p-2 align-top">{g.label}</th><td className="p-2">{g.rule}<p className="font-bold mt-2">{g.examples[0].en}</p><p>{g.examples[0].jp}</p></td></tr>)}</tbody></table></div><details className="mt-4"><summary>代名詞と文の組み立ても見る</summary><ReferenceTable/></details><button className={btn+' mt-3'} onClick={()=>setReference(false)}>表をとじる</button></section>}
  {!session?<>
  {outcome&&<section role="status" className="p-4 bg-green-50 rounded-xl mb-4"><h2 className="font-bold text-xl">おつかれさま！</h2><p>初答・助けなし：{outcome.filter(r=>r.clean).length} / {outcome.length}</p><p>間違えた後にできた問題も、練習の成果です。</p>{outcome.some(r=>!r.clean)&&<button className={btn+' mt-2'} onClick={()=>{setTopic(outcome.find(r=>!r.clean).gi);setOutcome(null);}}>つまずいた項目を練習する</button>}</section>}
  <section className="bg-white p-5 rounded-2xl shadow mb-5"><h2 className="font-bold text-xl mb-3">① 一つずつ練習</h2><p className="text-sm mb-3">まだ習っていない項目をいきなり混ぜず、上から順に進めよう。お手本や表は何度でも見られるよ。</p><label className="block mb-4">練習する項目<select className="block w-full border-2 p-3 rounded-xl mt-2" value={topic} onChange={e=>{setTopic(Number(e.target.value));setOutcome(null);}}>{groups.map((g,i)=><option key={i} value={i}>{i+1}. {g.label}</option>)}</select></label><p className="bg-indigo-50 rounded-xl p-3 mb-3">{groups[topic].rule}</p><p className="text-xl font-bold">{groups[topic].examples[0].en}</p><p className="my-2">{groups[topic].examples[0].jp}</p><button className={btn+' mt-3'} onClick={()=>start(0,true)}>この項目を練習</button></section>
- <section className="bg-white p-5 rounded-2xl shadow"><h2 className="font-bold text-xl">② 自力でたしかめる</h2><p className="my-3 text-sm">各星は、全項目で異なる4例を初答・助けなしで解くと獲得。1回は最大6問で、続きはいつでも。同じ例の繰り返しでは進みません。</p><div className="space-y-3">{MASTER_LABELS.map((label,stage)=>{const complete=cComplete(groups,stats.stages?.[stage]);const ready=stage===0||cComplete(groups,stats.stages?.[stage-1]);const count=groups.reduce((sum,_,i)=>sum+(stats.stages?.[stage]?.[i]?.length||0),0);return <div key={label} className="border rounded-xl p-3"><p className="font-bold">{complete?'★':'☆'} {stage+1}. {label}</p><p className="text-sm my-2">{count} / {groups.length*4} 例</p><button className={btn} disabled={!ready} onClick={()=>start(stage,false)}>{ready?'確認する':'前の星を獲得すると開きます'}</button></div>;})}</div><p className="text-xs mt-4">星は理解の目安です。以前の星とは別に記録します。日付の制限はありません。</p></section><button className={btn+' mt-5'} onClick={onLegacy}>以前の練習と記録を見る</button>
- </>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.practice?'練習':MASTER_LABELS[session.stage]} · {index+1}/{session.questions.length}</span><button onClick={()=>{setSession(null);reset();}}>中断する</button></div><p className="text-sm text-indigo-700 mb-3">{session.practice?q.label:"意味と形を自分で確かめよう"}</p><GrammarScene scene={q.scene}/><p className="text-lg mb-3">{q.jp}</p><details className="mb-3 text-sm" onToggle={e=>{if(e.currentTarget.open&&!done)setHelp(true);}}><summary>単語の意味・文のお手本を見る（助け）</summary><p className="p-3 bg-slate-50">{q.en}<br/>{q.jp}</p></details>
- <h2 className="text-xl font-bold mb-4">{input?'英文を入力しよう':q.format==='meaning'?'意味に合う英文は？':q.format==='cloze'?'空いている所に入る言葉は？':'文を組み立てよう'}</h2>
- {input?<form onSubmit={e=>{e.preventDefault();check(text);}}><label>英文<input className="border-2 rounded-lg p-3 w-full mt-2 mb-3" value={text} onChange={e=>setText(e.target.value)} spellCheck="false" autoCapitalize="none" disabled={done}/></label><button className={btn} disabled={done||!text.trim()}>答え合わせ</button></form>:q.format==='build'?<><p className="bg-indigo-50 p-4 min-h-[60px] rounded-xl text-xl mb-4">{picked.map(i=>q.tokens[i]).join(' ')||'言葉を順に押そう'}</p><div className="flex flex-wrap gap-2">{q.tokens.map((w,i)=><button key={i} className={btn} disabled={done||picked.includes(i)} onClick={()=>setPicked([...picked,i])}>{w}</button>)}</div><div className="flex flex-wrap gap-3 mt-4"><button className={btn} disabled={done||!picked.length} onClick={()=>setPicked(picked.slice(0,-1))}>1語もどす</button><button className={btn} disabled={done||picked.length!==q.tokens.length} onClick={()=>check(picked.map(i=>q.tokens[i]).join(' '))}>答え合わせ</button></div>{session.practice&&<button className="underline mt-4" disabled={done} onClick={()=>setInput(true)}>自分で入力する（任意）</button>}</>:<><p className="text-2xl mb-5">{q.format==='cloze'?q.blank:''}</p><div className="grid gap-3">{q.options.map(x=><button key={x} className={btn+' text-left'} disabled={done} onClick={()=>check(x)}>{x}</button>)}</div></>}
+ <section className="bg-white p-5 rounded-2xl shadow"><h2 className="font-bold text-xl">② 自力でたしかめる</h2><p className="my-3 text-sm">各星は、全項目で4つの型を別の例でもを初答・助けなしで解くと獲得。1回は最大6問で、続きはいつでも。同じ例の繰り返しでは進みません。</p><div className="space-y-3">{MASTER_LABELS.map((label,stage)=>{const complete=cComplete(groups,stats.stages?.[stage]);const ready=stage===0||cComplete(groups,stats.stages?.[stage-1]);const count=groups.reduce((sum,_,i)=>sum+cCovered(groups[i],stats.stages?.[stage]?.[i]),0);return <div key={label} className="border rounded-xl p-3"><p className="font-bold">{complete?'★':'☆'} {stage+1}. {label}</p><p className="text-sm my-2">{count} / {groups.length*4} 例</p><button className={btn} disabled={!ready} onClick={()=>start(stage,false)}>{ready?'確認する':'前の星を獲得すると開きます'}</button></div>;})}</div><p className="text-xs mt-4">星は理解の目安です。以前の星とは別に記録します。日付の制限はありません。</p></section><button className={btn+' mt-5'} onClick={onLegacy}>以前の練習と記録を見る</button>
+ </>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.practice?'練習':MASTER_LABELS[session.stage]} · {index+1}/{session.questions.length}</span><button onClick={onExit}>中断してホームへ</button></div><p className="text-sm text-indigo-700 mb-3">{session.practice?q.label:"意味と形を自分で確かめよう"}</p><GrammarScene scene={q.format==='scene'?null:q.scene}/><p className="text-lg mb-3">{q.format==='scene'?q.en:q.jp}</p><details className="mb-3 text-sm" onToggle={e=>{if(e.currentTarget.open&&!done)setHelp(true);}}><summary>文のお手本を見る（助け）</summary><p className="p-3 bg-slate-50">{q.en}<br/>{q.jp}</p></details>
+ <details className="mb-3 text-sm" onToggle={e=>{if(e.currentTarget.open&&!done)setHelp(true);}}><summary>単語の意味だけ見る（助け）</summary><ul className="p-3 bg-sky-50">{[...new Set(q.en.replace(/[.?!,]/g,'').split(' '))].filter(w=>WORD_MEANINGS[w]||WORD_MEANINGS[w.toLowerCase()]||WORD_MEANINGS[w.replace(/s$/,'')]).map(w=><li key={w}>{w}：{WORD_MEANINGS[w]||WORD_MEANINGS[w.toLowerCase()]||WORD_MEANINGS[w.replace(/s$/,'')]}</li>)}</ul></details>
+ <h2 className="text-xl font-bold mb-4">{input?'英文を入力しよう':q.format==='scene'?'英文に合う絵は？':q.format==='meaning'?'意味に合う英文は？':q.format==='cloze'?'空いている所に入る言葉は？':'文を組み立てよう'}</h2>
+ {q.format==='scene'?<div className="grid gap-3">{q.sceneOptions.map((scene,i)=><button key={i} className={btn} disabled={done} onClick={()=>check(String(i))} aria-label={`絵${i+1}`}><span>絵{i+1}</span><GrammarScene scene={scene}/></button>)}</div>:input?<form onSubmit={e=>{e.preventDefault();check(text);}}><label>英文<input className="border-2 rounded-lg p-3 w-full mt-2 mb-3" value={text} onChange={e=>setText(e.target.value)} spellCheck="false" autoCapitalize="none" disabled={done}/></label><button className={btn} disabled={done||!text.trim()}>答え合わせ</button></form>:q.format==='build'?<><p className="bg-indigo-50 p-4 min-h-[60px] rounded-xl text-xl mb-4">{picked.map(i=>q.tokens[i]).join(' ')||'言葉を順に押そう'}</p><div className="flex flex-wrap gap-2">{q.tokens.map((w,i)=><button key={i} className={btn} disabled={done||picked.includes(i)} onClick={()=>setPicked([...picked,i])}>{w}</button>)}</div><div className="flex flex-wrap gap-3 mt-4"><button className={btn} disabled={done||!picked.length} onClick={()=>setPicked(picked.slice(0,-1))}>1語もどす</button><button className={btn} disabled={done||picked.length!==q.tokens.length} onClick={()=>check(picked.map(i=>q.tokens[i]).join(' '))}>答え合わせ</button></div>{session.practice&&<button className="underline mt-4" disabled={done} onClick={()=>setInput(true)}>自分で入力する（任意）</button>}</>:<><p className="text-2xl mb-5">{q.format==='cloze'?q.blank:''}</p><div className="grid gap-3">{q.options.map(x=><button key={x} className={btn+' text-left'} disabled={done} onClick={()=>check(x)}>{x}</button>)}</div></>}
  <button className="underline text-indigo-700 mt-5" onClick={()=>{setHelp(true);setFeedback(q.rule);}}>考えるヒント</button>{(wrong||help)&&<button className="underline ml-4" onClick={()=>{setHelp(true);setFeedback(q.en+' — '+q.rule);}}>お手本を見る</button>}<p role="status" className="my-4 font-bold text-indigo-800">{feedback}</p>{done&&<><p className="text-xl mb-3">{q.en}</p><button className={btn+' w-full'} onClick={next}>次へ</button></>}</section>}
  </main>;
 }
@@ -763,6 +806,8 @@ function App() {
   const [showHint, setShowHint] = useState(false);
 
   const [loaded, setLoaded] = useState(false);
+  const [saveError,setSaveError]=useState(''),[saveBlocked,setSaveBlocked]=useState(false);
+  useEffect(()=>{const el=document.getElementById('save-status');el.textContent=saveError;el.hidden=!saveError;},[saveError]);
   const [userData, setUserData] = useState({
     coins: 0, ownedCards: ["c_cat"], lessonStats: {}, totalCorrect: 0, dailyPoints: { date: "", points: 0 }
   });
@@ -772,7 +817,7 @@ function App() {
       try {
           const saved = localStorage.getItem(LS_KEY);
           if (saved) {
-              const parsed = JSON.parse(saved);
+              const parsed = readSave(JSON.parse(saved));
               if (parsed.lessonStats) {
                   Object.keys(parsed.lessonStats).forEach(lid => {
                       const l = parsed.lessonStats[lid];
@@ -782,17 +827,19 @@ function App() {
               }
               setUserData(prev => ({ ...prev, ...parsed }));
           }
-      } catch {}
+      } catch {setSaveBlocked(true);setSaveError('保存データを読み込めませんでした。元の記録は上書きしていません。保存済みファイルをロードしてください。');}
       setLoaded(true);
   }, []);
 
-  useEffect(() => { if(loaded) try { localStorage.setItem(LS_KEY, JSON.stringify(userData)); } catch {} }, [userData,loaded]);
+  useEffect(() => { if(loaded&&!saveBlocked) try { localStorage.setItem(LS_KEY, JSON.stringify(userData));setSaveError(''); } catch {setSaveError('このブラウザに保存できません。ホームの「セーブ」で記録をファイルに保存してください。');} }, [userData,loaded,saveBlocked]);
 
   useEffect(() => {
       const today = getTodayString();
-      if (userData.dailyPoints.date !== today) setUserData(prev => ({ ...prev, dailyPoints: { date: today, points: 0 } }));
-  }, [userData.dailyPoints.date]);
+      if (loaded && userData.dailyPoints.date !== today) setUserData(prev => ({ ...prev, dailyPoints: { date: today, points: 0 } }));
+  }, [userData.dailyPoints.date,loaded]);
 
+  useEffect(()=>{if(screen==='quiz')setUserData(p=>({...p,resume:{kind:'legacy',lessonId:selectedLessonId,session:{questions:quizState.questions},index:quizState.currentIndex,quizState},lastLearning:{kind:'legacy',lessonId:selectedLessonId}}));},[screen,quizState]);
+  const resumeLearning=()=>{const r=userData.resume||userData.lastLearning;if(!r)return;if(r.kind==='foundation'){setScreen('foundation');}else{setSelectedLessonId(r.lessonId);if(r.kind==='legacy'&&r.quizState){setQuizState(r.quizState);setScreen('quiz');}else setScreen('curriculum');}};
   const prepareLesson = (lid) => { setSelectedLessonId(lid); setScreen('curriculum'); };
 
   const startLesson = (mode) => {
@@ -805,7 +852,7 @@ function App() {
     const choices = mode === 'choice' ? ensureFourChoices(firstQ.choices) : shuffle(firstQ.speak.replace(/[.?!]/g, '').split(' ')); 
 
     setQuizState({
-        mode: mode, questions: newQuestions, currentIndex: 0, answers: Array(QUESTIONS_PER_SET).fill(null),
+        sessionId:crypto.randomUUID(),earned:0,helpUsed:false,mode: mode, questions: newQuestions, currentIndex: 0, answers: Array(QUESTIONS_PER_SET).fill(null),
         currentQ: firstQ, selectedChoice: null, arrangePicked: [], isCorrect: null, showExplain: false,
         shuffledChoices: choices, combo: 0
     });
@@ -835,7 +882,7 @@ function App() {
     speakEn(quizState.currentQ.speak);
     const newAnswers = [...quizState.answers];
     newAnswers[quizState.currentIndex] = isCorrect;
-    setQuizState(prev => ({ ...prev, selectedChoice: choiceVal, isCorrect: isCorrect, showExplain: true, answers: newAnswers, combo: isCorrect ? prev.combo + 1 : 0 }));
+    setQuizState(prev => ({ ...prev, selectedChoice: choiceVal, isCorrect: isCorrect, showExplain: true, earned:(prev.earned||0)+(isCorrect&&!prev.helpUsed?REWARD.first:REWARD.supported), answers: newAnswers, combo: isCorrect ? prev.combo + 1 : 0 }));
   };
 
   const nextQuestion = () => {
@@ -847,7 +894,7 @@ function App() {
         const nextChoices = quizState.mode === 'choice' ? ensureFourChoices(nextQ.choices) : shuffle(nextQ.speak.replace(/[.?!]/g, '').split(' '));
         setQuizState(prev => ({
             ...prev, currentIndex: nextIdx, currentQ: nextQ, selectedChoice: null, arrangePicked: [],
-            isCorrect: null, showExplain: false, shuffledChoices: nextChoices
+            isCorrect: null, helpUsed:false, showExplain: false, shuffledChoices: nextChoices
         }));
         setShowHint(false);
     }
@@ -855,29 +902,26 @@ function App() {
 
   const finishQuiz = () => {
     const correctCount = quizState.answers.filter(a => a === true).length;
-    let earnedCoins = correctCount * 5;
-    if (correctCount === 10) earnedCoins += 50; else if (correctCount >= 8) earnedCoins += 20;
+    let earnedCoins = quizState.earned||0;
 
     const lid = selectedLessonId;
     const mode = quizState.mode;
     const currentLessonStats = userData.lessonStats[lid] || { choice: {stars:0}, arrange: {stars:0} };
     const modeStats = currentLessonStats[mode] || { stars:0, playCount:0, highScore:0 };
 
-    if (modeStats.stars >= MAX_STARS) {
-        earnedCoins = Math.floor(earnedCoins / 2);
-    }
+
 
     let newStars = modeStats.stars;
-    if (correctCount === 10 && newStars < MAX_STARS) newStars += 1;
+    if (correctCount === 10 && newStars < MAX_STARS) {newStars += 1;earnedCoins += REWARD.newStar;}
     
-    const newModeStats = { stars: newStars, playCount: (modeStats.playCount || 0) + 1, highScore: Math.max((modeStats.highScore || 0), correctCount * 10) };
+    const newModeStats = { lastEarned:earnedCoins, stars: newStars, playCount: (modeStats.playCount || 0) + 1, highScore: Math.max((modeStats.highScore || 0), correctCount * 10) };
     const today = getTodayString();
     const currentDaily = userData.dailyPoints.date === today ? userData.dailyPoints.points : 0;
 
     setUserData(prev => ({
-        ...prev, coins: prev.coins + earnedCoins, totalCorrect: prev.totalCorrect + correctCount,
+        ...awardLearning(prev,earnedCoins,quizState.sessionId,correctCount),resume:null,
         lessonStats: { ...prev.lessonStats, [lid]: { ...currentLessonStats, [mode]: newModeStats } },
-        dailyPoints: { date: today, points: currentDaily + earnedCoins }
+
     }));
     setScreen('result');
   };
@@ -886,7 +930,7 @@ function App() {
 
   // Save/Load
   const exportData = () => { const blob = new Blob([JSON.stringify(userData)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`english-save.json`; a.click(); };
-  const importData = (e) => { const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=(ev)=>{ try{setUserData(p=>({...p,...JSON.parse(ev.target.result)}));alert("OK!");}catch{alert("Error");} }; r.readAsText(f); };
+  const importData = (e) => { const f=e.target.files[0];if(!f)return;if(f.size>5*1024*1024){alert('保存ファイルが大きすぎます。');return;}const r=new FileReader();r.onload=ev=>{try{const data=readSave(JSON.parse(ev.target.result));setUserData(p=>({...p,resume:null,...data}));setSaveBlocked(false);setSaveError('');alert('記録を読み込みました。');}catch(err){alert('読み込めませんでした。'+err.message+' 今の記録は変更していません。');}};r.readAsText(f);e.target.value=''; };
   const resetData = () => { if(confirm("データを消しますか？")) { localStorage.removeItem(LS_KEY); window.location.reload(); } };
 
   // --- Render Helpers ---
@@ -913,7 +957,7 @@ function App() {
       return (
         <div className="min-h-screen pb-24 font-medium">
             <header className="bg-white/90 backdrop-blur-sm p-3 shadow-sm sticky top-0 z-20 rounded-b-3xl border-b-4 border-indigo-100">
-                <div className="max-w-xl mx-auto flex flex-nowrap justify-between items-center gap-2 overflow-x-auto scrollbar-hide">
+                <div className="max-w-xl mx-auto flex flex-wrap justify-between items-center gap-3">
                     <h1 className="text-lg md:text-xl font-extrabold text-indigo-600 flex items-center gap-1 shrink-0">
                         <span className="animate-bounce">🏫</span> <T t="小学2年生"/> English
                     </h1>
@@ -929,8 +973,14 @@ function App() {
             </header>
 
             <main className="max-w-xl mx-auto p-4">
+                <section className="learning-welcome mb-6">
+                  <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl sm:text-2xl font-black text-indigo-950">今日も、ひとつ「わかった！」</h2><p className="mt-2 text-sm text-slate-600">少しずつで大丈夫。好きなところから始めよう。</p></div><span aria-hidden="true" className="text-4xl">🌱</span></div>
+                  <div className="grid grid-cols-2 gap-3 mt-5"><div className="bg-white/80 rounded-xl p-3"><span className="text-xs text-slate-500">できるようになった星</span><p className="text-2xl font-black text-amber-600">★ {LESSONS.reduce((sum,l)=>sum+MASTER_LABELS.filter((_,i)=>cComplete(CURRICULUM[l.id],userData.masteryV2?.[l.id]?.stages?.[i])).length,0)+Object.values(userData.foundation||{}).reduce((sum,x)=>sum+(x.passes||0),0)}</p></div><div className="bg-white/80 rounded-xl p-3"><span className="text-xs text-slate-500">集めたカード</span><p className="text-2xl font-black text-indigo-700">{userData.ownedCards.length}<span className="text-sm ml-1">種類</span></p></div></div>
+                  {(userData.resume||userData.lastLearning)?<button className="mt-4 w-full bg-indigo-600 text-white font-bold p-4 rounded-xl text-left hover:bg-indigo-700" onClick={resumeLearning}><span className="block text-lg">{userData.resume?'続きから始める →':'前回の学習へ →'}</span><span className="block text-sm mt-1 opacity-90">{(userData.resume||userData.lastLearning).kind==='foundation'?'文のしくみ':LESSONS.find(l=>l.id===(userData.resume||userData.lastLearning).lessonId)?.name}{userData.resume?` · ${userData.resume.index+1}問目から`:''}</span></button>:<button className="mt-4 w-full bg-indigo-600 text-white font-bold p-4 rounded-xl text-left" onClick={()=>setScreen('foundation')}>はじめは「文のしくみ」から →</button>}
+                  <p className="mt-3 text-xs text-slate-600">自力の初答正解5・助けを使った練習2コイン。新しい星は＋20。ガチャは120コイン。</p>
+                </section>
                 <button onClick={()=>setScreen('foundation')} className="w-full bg-indigo-600 text-white rounded-2xl p-5 mb-6 text-left shadow-lg"><b className="text-xl">🌱 文のしくみを一つずつ</b><p className="mt-2">絵で考える → 文を作る → 自分でたしかめる</p><p className="text-sm mt-1">まとめ表もここから見られます</p></button>
-                <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide justify-center">
+                <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide justify-start sm:justify-center">
                     {LESSON_GROUPS.map(g => (
                         <button key={g.id} onClick={() => setActiveTab(g.id)} className={`px-4 py-2 rounded-full font-bold text-sm whitespace-nowrap transition-all flex items-center gap-1 ${activeTab===g.id ? g.bg+' '+g.text+' ring-2 ring-offset-2 ring-'+g.text.split('-')[1]+'-300 shadow-md scale-105' : 'bg-white text-slate-400 border border-slate-200'}`}>
                             <span>{g.icon}</span> {g.name}
@@ -949,9 +999,9 @@ function App() {
                             <button key={l.id} onClick={() => prepareLesson(l.id)} className={`relative ${group.bg} rounded-2xl p-1 border-b-4 ${group.border} transition-all hover:-translate-y-1 active:scale-95 active:translate-y-0 group w-full min-h-[90px]`}>
                                 <div className="bg-white/80 rounded-xl p-2 flex flex-row items-center gap-4 text-left w-full h-full">
                                     <div className="text-4xl pl-2 group-hover:scale-110 transition-transform">{l.icon}</div>
-                                    <div className="flex-grow flex flex-col justify-center">
+                                    <div className="flex-grow min-w-0 flex flex-col justify-center">
                                         <div className={`font-bold text-lg mb-2 ${group.text}`}><T t={l.name} /></div>
-                                        <p className="text-sm mb-2">新しい達成：{MASTER_LABELS.map((label,i)=>(cComplete(CURRICULUM[l.id],userData.masteryV2?.[l.id]?.stages?.[i])?"★":"☆")+label).join(" ／ ")}</p><p className="text-xs text-slate-500">これまでの実績</p><div className="grid grid-cols-2 gap-2">
+                                        <p className="text-sm mb-2">新しい達成：{MASTER_LABELS.map((label,i)=>(cComplete(CURRICULUM[l.id],userData.masteryV2?.[l.id]?.stages?.[i])?"★":"☆")+label).join(" ／ ")}</p><p className="text-xs text-slate-500">これまでの実績</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             
                                             {/* Lv1 Stats */}
                                             <div className="bg-white rounded-lg p-1 shadow-sm border border-slate-100 flex items-center justify-between px-2">
@@ -1054,7 +1104,7 @@ function App() {
 
             {/* Question Card */}
             <div className="w-full max-w-2xl bg-white rounded-[32px] shadow-xl overflow-hidden flex-grow flex flex-col relative animate-slide-up z-10 border-4 border-white">
-                <div className="bg-indigo-50 p-6 text-center border-b border-indigo-100 flex-grow flex flex-col justify-center items-center min-h-[200px] relative overflow-hidden">
+                <div className="bg-indigo-50 p-6 text-center border-b border-indigo-100 flex-grow min-w-0 flex flex-col justify-center items-center min-h-[200px] relative overflow-hidden">
                     <div className="absolute top-[-20px] left-[-20px] w-24 h-24 bg-indigo-100 rounded-full opacity-50"></div>
                     <div className="absolute bottom-[-10px] right-[-10px] w-32 h-32 bg-indigo-100 rounded-full opacity-50"></div>
                     <h2 className="text-2xl md:text-3xl font-bold text-slate-800 mb-8 leading-relaxed relative z-10">
@@ -1137,9 +1187,9 @@ function App() {
                 <div className="bg-slate-100 rounded-2xl p-4 mb-6">
                     <div className="flex justify-between items-center mb-1">
                         <span className="font-bold text-slate-600"><T t="獲得"/>コイン</span>
-                        <span className="font-black text-2xl text-amber-500">+{correctCount * 5 + (isPerfect?50:correctCount>=8?20:0)}</span>
+                        <span className="font-black text-2xl text-amber-500">+{stats.lastEarned||0}</span>
                     </div>
-                    {isMaster && <div className="text-xs text-red-400 font-bold text-right">※マスター済みのため半分</div>}
+                    <p className="text-xs text-slate-500">初答5・確認後2コイン／新しい星は＋20</p>
                 </div>
 
                 <div className="grid gap-3">
