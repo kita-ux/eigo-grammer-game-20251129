@@ -1495,7 +1495,7 @@ window.CURRICULUM = {
           "scene": {
             "kind": "activity",
             "emoji": "🧒",
-            "caption": "わたしの姉は英語を読めます。"
+            "caption": "わたしの兄は英語を読めます。"
           }
         }
       ]
