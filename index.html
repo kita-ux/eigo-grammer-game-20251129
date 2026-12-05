@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小学2年生向け 英語文法あそび v14.0</title>
+    <title>小学2年生向け 英語文法あそび v15.0</title>
     
     <!-- 1. Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -59,6 +59,17 @@
         @keyframes cosmos { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } 100% { background-position: 0% 0%; } }
         .card-l { background: radial-gradient(circle at center, #4c1d95, #1e1b4b, #000000); background-size: 200% 200%; animation: cosmos 8s ease infinite; border: 2px solid #818cf8; box-shadow: 0 0 20px rgba(79, 70, 229, 0.8); color: white; }
         .card-l .emoji-display { filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.8)); }
+        .collectible {padding:5px;border-radius:14px;box-shadow:0 4px 12px #0f172a30;overflow:hidden;width:100%;color:#172033;}
+        .collectible-inner {border:1px solid #fff8;border-radius:10px;overflow:hidden;}
+        .card-art {width:100%;aspect-ratio:1;background-repeat:no-repeat;}
+        .card-rarity {position:absolute;top:6px;left:6px;padding:2px 9px;border:1px solid #fff9;border-radius:8px;background:#172033dd;color:#fff;font-family:Georgia,serif;font-weight:900;font-size:18px;}
+        .card-fantasy {position:absolute;bottom:5px;right:5px;background:#35204de8;color:#fff;font-size:10px;padding:2px 6px;border-radius:4px;}
+        .card-nameplate {background:linear-gradient(135deg,#fffdf7,#e8e0ce);text-align:center;padding:10px 4px;min-height:70px;display:flex;flex-direction:column;justify-content:center;}
+        .card-nameplate h3 {font-weight:900;font-size:clamp(12px,2vw,18px);line-height:1.35;overflow-wrap:anywhere;}
+        [role="dialog"] .card-nameplate h3 {font-size:20px;}
+        [role="dialog"] .card-nameplate p {font-size:15px;}
+        .card-nameplate p {font-family:Georgia,serif;font-size:12px;margin-top:3px;line-height:1.2;overflow-wrap:anywhere;}
+        @media (prefers-reduced-motion: reduce) { *,*::before,*::after {animation:none!important;transition:none!important;} }
     </style>
 </head>
 <body class="bg-pattern text-slate-800">
@@ -66,6 +77,7 @@
     <div id="root"></div>
 
     <script src="curriculum-data.js"></script>
+    <script src="new-cards.js"></script>
     <script type="text/babel">
 const { useEffect, useMemo, useRef, useState, useCallback } = React;
 
@@ -709,6 +721,32 @@ function Curriculum({lessonId,userData,setUserData,onExit,onLegacy}){
  </main>;
 }
 
+function chooseCard(series,random=Math.random){
+ const cards=series==='new'?NEW_CARDS:CARDS;
+ let n=random()*100,rarity='L';
+ for(const [r,w] of Object.entries(RARITY_WEIGHTS)){n-=w;if(n<0){rarity=r;break;}}
+ const pool=cards.filter(c=>c.rarity===rarity);return pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
+}
+const CARD_FRAMES={N:'linear-gradient(135deg,#7f9caa,#e9f2f4,#44606b)',R:'linear-gradient(135deg,#1a6287,#bdeeff,#13788e)',SR:'linear-gradient(135deg,#8e570f,#ffe9a0,#b77516)',SSR:'linear-gradient(135deg,#6831a4,#ffd88c,#c76ab5,#a5e5ff)',L:'linear-gradient(135deg,#241345,#eac875,#654cb2,#fff0ab)'};
+function CollectibleCard({card,unknown=false}){
+ return <article className="collectible" style={{background:unknown?'#e2e8f0':CARD_FRAMES[card.rarity]}} aria-label={unknown?'未収集のカード':`${card.name} ${card.rarity}`}>
+ <div className="collectible-inner"><div className="relative"><div className="card-art" role="img" aria-label={unknown?'未収集':card.name} style={!unknown&&card.atlas?{backgroundImage:`url('${card.atlas}')`,backgroundSize:`${card.cols*100}% ${card.rows*100}%`,backgroundPosition:`${(card.cell%card.cols)/(card.cols-1)*100}% ${Math.floor(card.cell/card.cols)/(card.rows-1)*100}%`}:{background:unknown?'#e2e8f0':'#f8fafc',display:'grid',placeItems:'center'}}>{unknown?<span className="text-5xl text-slate-400">?</span>:!card.atlas?<span className="text-6xl">{card.emoji}</span>:null}</div>{!unknown&&<span className="card-rarity">{card.rarity}</span>}{!unknown&&card.theme==='fantasy'&&<span className="card-fantasy">ファンタジー</span>}</div><div className="card-nameplate"><h3>{unknown?'未収集':card.name}</h3>{!unknown&&card.en&&<p lang="en">{card.en}</p>}</div></div></article>;
+}
+function Collection({userData,setUserData,onExit,initialGallery=false}){
+ const [series,setSeries]=useState('old'),[gallery,setGallery]=useState(initialGallery),[result,setResult]=useState(null),[detail,setDetail]=useState(null),[error,setError]=useState('');const busy=useRef(false);
+ const cards=series==='new'?NEW_CARDS:CARDS;const owned=new Set(userData.ownedCards);const count=cards.filter(c=>owned.has(c.id)).length;
+ const btn='rounded-xl px-4 py-3 border-2 border-indigo-200 bg-white text-indigo-800 font-bold disabled:opacity-40 focus:ring-4 focus:ring-indigo-200';
+ function draw(){if(busy.current)return;if(userData.coins<GACHA_COST){setError('コインが足りません。学習で集めよう。');return;}busy.current=true;const card=chooseCard(series);const fresh=!owned.has(card.id);setUserData(p=>({...p,coins:p.coins-GACHA_COST,ownedCards:[...new Set([...p.ownedCards,card.id])]}));setResult({card,fresh});setError('');}
+ function dismiss(){setResult(null);setDetail(null);busy.current=false;}
+ useEffect(()=>{function key(e){if(e.key==='Escape'){dismiss();}}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
+ return <main className="max-w-3xl mx-auto p-4 pb-16"><header className="flex items-center justify-between gap-3 mb-5"><button className={btn} onClick={onExit}>学習にもどる</button><h1 className="font-black text-xl text-indigo-800">{gallery?'カード図鑑':'カードガチャ'}</h1><span className="font-bold text-amber-800">💰 {userData.coins}</span></header>
+ <div className="grid grid-cols-2 gap-3 mb-4" aria-label="シリーズの選択">{[['old','旧シリーズ'],['new','新シリーズ']].map(([value,label])=><button key={value} aria-pressed={series===value} className={btn+(series===value?' !bg-indigo-600 !text-white':'')} onClick={()=>{setSeries(value);setError('');}}>{label}<span className="block text-sm mt-1">全{value==='old'?CARDS.length:NEW_CARDS.length}種類</span></button>)}</div>
+ <div className="flex justify-between items-center mb-4"><p className="font-bold">集めた種類：{count} / {cards.length}</p><button className="underline text-indigo-700 font-bold" onClick={()=>setGallery(!gallery)}>{gallery?'ガチャへ':'図鑑を見る'}</button></div>
+ {!gallery?<section className="bg-white rounded-2xl p-5 shadow"><h2 className="text-xl font-bold mb-3">{series==='new'?'世界のすごいもの図鑑':'これまでの仲間たち'}</h2><p className="mb-4">{series==='new'?'恐竜・生き物・乗り物・宇宙・ファンタジーが、このガチャに入っています。':'以前に集めたカードもそのまま残っています。'}</p><div className="grid grid-cols-2 gap-3 max-w-md mx-auto mb-5">{(series==='new'?[NEW_CARDS[0],NEW_CARDS[24]]:[CARDS[2],CARDS[20]]).map(c=><CollectibleCard key={c.id} card={c}/>)}</div><p className="text-center text-sm mb-3">見本のカードです。どのカードが出るかはお楽しみ。</p><button className="w-full bg-amber-400 text-amber-950 rounded-xl py-4 font-black text-lg disabled:opacity-50 focus:ring-4 focus:ring-amber-200" disabled={userData.coins<GACHA_COST} onClick={draw}>1回引く · {GACHA_COST}コイン</button>{userData.coins<GACHA_COST&&<p className="text-center mt-3">あと{GACHA_COST-userData.coins}コインで引けます。</p>}<p role="status">{error}</p><details className="mt-5 text-sm text-slate-600"><summary>レア度と出る確率</summary><p className="mt-2">N 45% ／ R 30% ／ SR 15% ／ SSR 7% ／ L 3%</p><p>同じレア度の中では、各カードが同じ確率で出ます。重複する場合もあります。重複は図鑑の種類数に加算されません。</p></details></section>:<><p className="text-sm mb-4">集めたカードを押すと大きく見られます。</p><div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">{cards.map(c=><button key={c.id} disabled={!owned.has(c.id)} aria-label={owned.has(c.id)?`${c.name}を大きく見る`:'未収集'} onClick={()=>setDetail(c)} className="text-left rounded-xl focus:ring-4 focus:ring-indigo-300"><CollectibleCard card={c} unknown={!owned.has(c.id)}/></button>)}</div></>}
+ {(result||detail)&&<div role="dialog" aria-modal="true" aria-label={result?'ガチャの結果':'カードの詳細'} className="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4 overflow-y-auto"><div className="w-full max-w-sm my-auto"><p className="text-center text-white text-xl font-black mb-3">{result?(result.fresh?'NEW！ はじめてのカード':'もう持っているカードです'):detail.name}</p><CollectibleCard card={result?.card||detail}/><button autoFocus className={btn+' w-full mt-4'} onClick={dismiss}>とじる</button><button className="block text-white underline text-center w-full mt-4" onClick={onExit}>学習にもどる</button></div></div>}
+ </main>;
+}
+
 function App() {
   const [screen, setScreen] = useState('home'); 
   const [activeTab, setActiveTab] = useState("be_group");
@@ -720,7 +758,7 @@ function App() {
     arrangePicked: [], isCorrect: null, showExplain: false, shuffledChoices: [], combo: 0
   });
 
-  const [gachaState, setGachaState] = useState({ mode: 'idle', resultCard: null, isNew: false });
+
   const [showGallery, setShowGallery] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
@@ -844,26 +882,7 @@ function App() {
     setScreen('result');
   };
 
-  const startGacha = () => {
-      if (userData.coins < GACHA_COST) return alert(`${GACHA_COST}コイン必要です！`);
-      setUserData(prev => ({ ...prev, coins: prev.coins - GACHA_COST }));
-      setGachaState({ mode: 'chest', resultCard: null, isNew: false });
-  };
-  const openChest = () => {
-      const availableRarities = Object.keys(RARITY_WEIGHTS);
-      const weightedPool = [];
-      availableRarities.forEach(r => { for(let i=0; i<RARITY_WEIGHTS[r]; i++) weightedPool.push(r); });
-      const rarity = rand(weightedPool);
-      const pool = CARDS.filter(c => c.rarity === rarity);
-      const card = rand(pool) || CARDS[0];
-      const isNew = !userData.ownedCards.includes(card.id);
-      setGachaState(prev => ({ ...prev, mode: 'open' }));
-      setTimeout(() => {
-          setGachaState({ mode: 'result', resultCard: card, isNew: isNew });
-          if(isNew) setUserData(prev => ({ ...prev, ownedCards: [...prev.ownedCards, card.id] }));
-      }, 1000);
-  };
-  const closeGacha = () => setGachaState({ mode: 'idle', resultCard: null, isNew: false });
+  const startGacha = () => setScreen('collection');
 
   // Save/Load
   const exportData = () => { const blob = new Blob([JSON.stringify(userData)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`english-save.json`; a.click(); };
@@ -883,19 +902,9 @@ function App() {
       </div>
   );
 
-  // Helper to determine card style based on rarity
-  const getCardStyle = (rarity) => {
-      switch (rarity) {
-          case 'L': return 'card-l';
-          case 'SSR': return 'card-ssr';
-          case 'SR': return 'bg-gradient-to-br from-yellow-100 to-amber-300 border-amber-400 shadow-md';
-          case 'R': return 'bg-gradient-to-br from-slate-200 to-slate-400 border-slate-500 shadow-sm';
-          default: return 'bg-white border-slate-200 shadow-sm';
-      }
-  };
-
   const getGroupHint = (hintId) => HINT_TABLES[hintId] || HINT_TABLES["default"];
 
+  if(screen === 'collection'||showGallery) return <Collection userData={userData} setUserData={setUserData} initialGallery={showGallery} onExit={()=>{setScreen('home');setShowGallery(false);}}/>;
   if(screen === 'curriculum') return <Curriculum lessonId={selectedLessonId} userData={userData} setUserData={setUserData} onExit={()=>setScreen('home')} onLegacy={()=>setScreen('modal_mode')}/>;
   if(screen === 'foundation') return <Foundation userData={userData} setUserData={setUserData} onExit={()=>setScreen('home')} />;
   // 1. Home
@@ -993,57 +1002,6 @@ function App() {
                 </div>
             </main>
 
-            {/* Gallery Modal */}
-            {showGallery && (
-                <div className="fixed inset-0 bg-slate-900/90 z-50 p-4 overflow-y-auto">
-                    <div className="max-w-2xl mx-auto bg-white rounded-3xl p-6 min-h-full animate-pop-in">
-                        <div className="flex justify-between items-center mb-6">
-                            <h2 className="text-2xl font-bold text-slate-800">📖 カードずかん</h2>
-                            <button onClick={() => setShowGallery(false)} className="bg-slate-200 hover:bg-slate-300 px-4 py-2 rounded-full font-bold text-sm">とじる</button>
-                        </div>
-                        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                            {CARDS.map(c => {
-                                const has = userData.ownedCards.includes(c.id);
-                                return (
-                                    <div key={c.id} className={`aspect-[3/4] rounded-xl flex flex-col items-center justify-center border-2 shadow-sm ${has ? getCardStyle(c.rarity) : 'border-slate-100 bg-slate-50'}`}>
-                                        <div className={`text-4xl mb-2 ${has ? 'opacity-100' : 'opacity-20 grayscale'}`}>{c.emoji}</div>
-                                        <div className={`text-[10px] font-bold text-center leading-tight ${has && c.rarity==='L' ? 'text-white' : 'text-slate-700'}`}>{has ? c.name : '???'}</div>
-                                        {has && <div className="text-[8px] bg-white/50 px-1.5 py-0.5 rounded mt-1 font-bold text-slate-500">{c.rarity}</div>}
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Gacha Modal */}
-            {gachaState.mode !== 'idle' && (
-                <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-                    {gachaState.mode === 'chest' && (
-                        <div className="text-center animate-pop-in">
-                            <div className="text-white font-bold text-2xl mb-8 drop-shadow-md">タップしてあける！</div>
-                            <button onClick={openChest} className="text-[150px] animate-shake cursor-pointer drop-shadow-[0_0_50px_rgba(255,215,0,0.6)] hover:scale-110 transition-transform">🎁</button>
-                        </div>
-                    )}
-                    {gachaState.mode === 'open' && <div className="text-9xl animate-ping text-white">✨</div>}
-                    {gachaState.mode === 'result' && (
-                        <div className={`rounded-3xl p-8 w-full max-w-sm text-center animate-pop-in relative overflow-hidden border-4 ${getCardStyle(gachaState.resultCard.rarity)}`}>
-                            {/* Sparkles Overlay for high rarity */}
-                            {['L', 'SSR'].includes(gachaState.resultCard.rarity) && (
-                                <div className="absolute inset-0 pointer-events-none opacity-50 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+CjxwYXRoIGQ9Ik0xMCAwIEwxMiA4IEwyMCAxMCBMMTIgMTIgTDEwIDIwIEw4IDEyIEwwIDEwIEw4IDggWiIgZmlsbD0id2hpdGUiLz4KPC9zdmc+')] bg-[length:20px_20px] animate-pulse"></div>
-                            )}
-                            
-                            {gachaState.isNew && <div className="absolute top-4 right-4 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full animate-bounce shadow-md z-10">NEW!</div>}
-                            
-                            <div className="inline-block px-3 py-1 rounded-full bg-white/80 text-sm font-bold text-slate-500 mb-4 shadow-sm">{gachaState.resultCard.rarity}</div>
-                            <div className="text-[120px] mb-6 leading-none animate-float drop-shadow-lg">{gachaState.resultCard.emoji}</div>
-                            <h2 className={`text-2xl font-bold mb-8 ${gachaState.resultCard.rarity === 'L' ? 'text-white' : 'text-slate-800'}`}>{gachaState.resultCard.name}</h2>
-                            <button onClick={closeGacha} className="bg-indigo-600 text-white font-bold py-3 px-8 rounded-xl w-full shadow-lg hover:bg-indigo-700 z-10 relative">とじる</button>
-                        </div>
-                    )}
-                </div>
-            )}
         </div>
       );
   }
