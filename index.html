@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小学2年生向け 英語文法あそび v12.7</title>
+    <title>小学2年生向け 英語文法あそび v13.0</title>
     
     <!-- 1. Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -472,7 +472,7 @@ const getJPSubj = (s) => {
         "The dog": "その犬", "The cat": "その猫", "Mr. Suzuki": "スズキ先生",
         "your father": "あなたのお父さん", "your mother": "あなたのお母さん"
     };
-    return map[s] ? map[s] + "は" : s + "は";
+    const normalized=s.charAt(0).toUpperCase()+s.slice(1); return (map[s] || map[normalized] || s) + "は";
 };
 const jpPlaceNi = (p) => {
     const map = { "at home":"家に", "at school":"学校に", "in the park":"公園に", "at the library":"図書館に", "in the kitchen":"台所に", "in the garden":"庭に", "in my room":"私の部屋に" };
@@ -481,7 +481,8 @@ const jpPlaceNi = (p) => {
 const jpTime = (t) => ({ "yesterday": "昨日", "last night": "昨夜", "this morning": "今朝", "on Sunday": "日曜日に" }[t] || t);
 
 const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const shuffle = (arr) => arr.slice().sort(() => Math.random() - 0.5);
+const shuffle = (arr) => { const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+const thirdPerson = v => v.endsWith('y') ? v.slice(0,-1)+'ies' : /(?:ch|sh|s|x|o)$/.test(v) ? v+'es' : v+'s';
 const ensureFourChoices = (arr) => {
     let choices = Array.from(new Set(arr));
     const correct = choices[0];
@@ -491,12 +492,12 @@ const ensureFourChoices = (arr) => {
     return shuffle([correct, ...others]);
 };
 
-const genBeVerbPresent = () => { const subj = rand(ALL_SUBJECTS); const place = rand(["at home", "at school", "in the park", "in the kitchen"]); const correct = subj === "I" ? "am" : SINGULAR_SUBJECTS.includes(subj) ? "is" : "are"; return { type: "choice", en: `${subj} ___ ${place}.`, choices: ["am", "is", "are", "was"], correctAnswerText: correct, explainJP: "I→am, He/She→is, You/We/They→are です。", speak: `${subj} ${correct} ${place}.`, jp: `${getJPSubj(subj)} ${jpPlaceNi(place)} います。` }; };
+const genBeVerbPresent = () => { const subj=rand(ALL_SUBJECTS); const correct=subj==='I'?'am':SINGULAR_SUBJECTS.includes(subj)?'is':'are'; const tail=rand([{en:'at home',jp:'家にいます'},{en:'at school',jp:'学校にいます'},{en:'happy',jp:'うれしいです'},{en:'kind',jp:'親切です'},{en:'hungry',jp:'おなかがすいています'},{en:'busy',jp:'忙しいです'}]); return {type:'choice',en:`${subj} ___ ${tail.en}.`,choices:['am','is','are','was'],correctAnswerText:correct,explainJP:'主語が I なら am、You・複数なら are、それ以外の単数は is。',speak:`${subj} ${correct} ${tail.en}.`,jp:`${getJPSubj(subj)}${tail.jp}。`}; };
 const genBeVerbPast = () => { const subj = rand(ALL_SUBJECTS); const t = rand(["yesterday", "last night"]); const correct = (subj === "I" || SINGULAR_SUBJECTS.includes(subj)) ? "was" : "were"; return { type: "choice", en: `${subj} ___ happy ${t}.`, choices: ["was", "were", "am", "is"], correctAnswerText: correct, explainJP: "過去のことは was か were を使います。", speak: `${subj} ${correct} happy ${t}.`, jp: `${getJPSubj(subj)} ${jpTime(t)} 幸せでした。` }; };
 const genBeQuestion = () => { const subj = rand(BE_Q_SUBJECTS); const place = rand(["at home", "at school", "in the park"]); const correct = subj === "I" ? "Am" : (["he", "she", "Taro", "Hanako", "Ken"].includes(subj) || subj.includes("father") || subj.includes("mother")) ? "Is" : "Are"; return { type: "choice", en: `___ ${subj} ${place}?`, choices: ["Am", "Is", "Are"], correctAnswerText: correct, explainJP: "質問は Am/Is/Are で始めます。", speak: `${correct} ${subj} ${place}?`, jp: `${getJPSubj(subj)} ${jpPlaceNi(place)} いますか？` }; };
 const genBeMaster = () => rand([genBeVerbPresent, genBeVerbPast, genBeQuestion])();
 const PRESENT_PAIRS = [ { v: "play", tail: "soccer", jp: "サッカーをします" }, { v: "watch", tail: "TV", jp: "テレビをみます" }, { v: "eat", tail: "lunch", jp: "お昼ご飯を食べます" }, { v: "study", tail: "English", jp: "英語を勉強します" }, { v: "run", tail: "fast", jp: "速く走ります" }, { v: "cook", tail: "dinner", jp:"夕食を作ります" } ];
-const genVerbPresent = () => { const subj = rand(ALL_SUBJECTS); const pair = rand(PRESENT_PAIRS); const isSanTanGen = SINGULAR_SUBJECTS.includes(subj); const correct = isSanTanGen ? (pair.v.endsWith('ch')||pair.v.endsWith('o')?pair.v+"es":pair.v+"s") : pair.v; const wrong = isSanTanGen ? pair.v : (pair.v.endsWith('ch')||pair.v.endsWith('o')?pair.v+"es":pair.v+"s"); return { type: "choice", en: `${subj} ___ ${pair.tail}.`, choices: [correct, wrong, pair.v+"ed", pair.v+"ing"], correctAnswerText: correct, explainJP: "主語が一人(He/She/Taroなど)のときは、動詞に s か es をつけます。", speak: `${subj} ${correct} ${pair.tail}.`, jp: `${getJPSubj(subj)} ${pair.jp}。` }; };
+const genVerbPresent = () => { const subj = rand(ALL_SUBJECTS); const pair = rand(PRESENT_PAIRS); const isSanTanGen = SINGULAR_SUBJECTS.includes(subj); const correct = isSanTanGen ? thirdPerson(pair.v) : pair.v; const wrong = isSanTanGen ? pair.v : thirdPerson(pair.v); return { type: "choice", en: `${subj} ___ ${pair.tail}.`, choices: [correct, wrong, pair.v+"ed", pair.v+"ing"], correctAnswerText: correct, explainJP: "主語が一人(He/She/Taroなど)のときは、動詞に s か es をつけます。", speak: `${subj} ${correct} ${pair.tail}.`, jp: `${getJPSubj(subj)} ${pair.jp}。` }; };
 const genVerbPast = () => { const subj = rand(ALL_SUBJECTS); const t = rand(["yesterday", "last night"]); const REG_PAIRS = [{v:"play",p:"played",jp:"サッカーをしました",t:"soccer"}, {v:"watch",p:"watched",jp:"テレビを見ました",t:"TV"}, {v:"cook",p:"cooked",jp:"夕食を作りました",t:"dinner"}, {v:"wash",p:"washed",jp:"洗いました",t:"the car"}]; const p = rand(REG_PAIRS); return { type: "choice", en: `${subj} ___ ${p.t} ${t}.`, choices: [p.p, p.v, p.v+"s", p.v+"ing"], correctAnswerText: p.p, explainJP: "過去のことは、動詞にedをつけます。", speak: `${subj} ${p.p} ${p.t} ${t}.`, jp: `${getJPSubj(subj)} ${jpTime(t)} ${p.jp}。` }; };
 const genVerbIrregular = () => { const subj = rand(ALL_SUBJECTS); const t = rand(["yesterday", "last night"]); const IRR_PAIRS = [ {base:"go",past:"went",tail:"to school",jp:"学校へ行きました"}, {base:"eat",past:"ate",tail:"lunch",jp:"お昼を食べました"}, {base:"see",past:"saw",tail:"a bird",jp:"鳥を見ました"}, {base:"come",past:"came",tail:"home",jp:"家に帰ってきました"}, {base:"have",past:"had",tail:"a good time",jp:"楽しく過ごしました"}, {base:"buy",past:"bought",tail:"a book",jp:"本を買いました"} ]; const v = rand(IRR_PAIRS); return { type: "choice", en: `${subj} ___ ${v.tail} ${t}.`, choices: [v.past, v.base+"ed", v.base, "goes"], correctAnswerText: v.past, explainJP: "不規則動詞は形が特別に変わります。", speak: `${subj} ${v.past} ${v.tail} ${t}.`, jp: `${getJPSubj(subj)} ${jpTime(t)} ${v.jp}。` }; };
 const genVerbQuestion = () => { const subj = rand(["you", "he", "she", "Taro"]); const pair = rand(PRESENT_PAIRS); const correct = (["he","she","taro"].includes(subj.toLowerCase())) ? "Does" : "Do"; return { type: "choice", en: `___ ${subj} ${pair.v} ${pair.tail}?`, choices: ["Do", "Does", "Did", "Is"], correctAnswerText: correct, explainJP: "He/SheなどはDoes、それ以外はDoを使います。", speak: `${correct} ${subj} ${pair.v} ${pair.tail}?`, jp: `${getJPSubj(subj)} ${pair.jp}か？` }; };
@@ -516,7 +517,7 @@ const genWh = () => {
     return { type: "choice", en: `___ ${q.tail}`, choices: choices, correctAnswerText: q.wh, explainJP: "What(なに), Who(だれ), Where(どこ), When(いつ), How(どう) を選ぼう。", speak: `${q.wh} ${q.tail}`, jp: `${q.jp}` }; 
 };
 
-const genPreposition = () => { const s = rand([ {p:"on", en:"on the desk", jp:"机の上に"}, {p:"in", en:"in the box", jp:"箱の中に"}, {p:"under", en:"under the table", jp:"テーブルの下に"}, {p:"by", en:"by the door", jp:"ドアのそばに"} ]); return { type: "choice", en: `The pen is ___ ${s.en.replace(s.p + ' ', '')}.`, choices: ["on", "in", "under", "by"], correctAnswerText: s.p, explainJP: "場所を表す言葉です。", speak: `The pen is ${s.en}.`, jp: `ペンは${s.jp}あります。` }; };
+const genPreposition = () => { const obj=rand(F_NOUNS); const place=rand([{en:'desk',jp:'机'},{en:'table',jp:'テーブル'},{en:'box',jp:'箱'}]); const rel=rand([{p:'on',jp:'の上に'},{p:'in',jp:'の中に'},{p:'under',jp:'の下に'},{p:'by',jp:'のそばに'}].filter(r=>r.p!=='in'||place.en==='box')); const speak=`The ${obj[0]} is ${rel.p} the ${place.en}.`; return {type:'choice',en:`The ${obj[0]} is ___ the ${place.en}.`,choices:['on','in','under','by'],correctAnswerText:rel.p,explainJP:`${rel.p} は「${rel.jp}」。日本語の場面を手がかりにしよう。`,speak,jp:`その${obj[2]}は${place.jp}${rel.jp}あります。`}; };
 
 // --- 追加: 前置詞(時間) ---
 const genTimePreposition = () => {
@@ -542,8 +543,8 @@ const genTimePreposition = () => {
 
 const genPlural = () => { const n = rand([{s:"apple",p:"apples"},{s:"box",p:"boxes"},{s:"dog",p:"dogs"},{s:"child",p:"children"}]); const num = Math.floor(Math.random()*3)+2; return { type: "choice", en: `I have ${num} ___.`, choices: [n.p, n.s, n.s+"s", n.p+"s"], correctAnswerText: n.p, explainJP: "2つ以上のときは、複数形(sやesがつく形)にします。", speak: `I have ${num} ${n.p}.`, jp: `私は${num}個の${n.s.replace('apple','リンゴ').replace('box','箱').replace('dog','犬').replace('child','子供')}を持っています。` }; };
 const genProgressive = () => { const subj = rand(ALL_SUBJECTS); const act = rand([{ing:"playing",jp:"しています"},{ing:"eating",jp:"食べています"},{ing:"reading",jp:"読んでいます"}]); const be = (subj === "I") ? "am" : (SINGULAR_SUBJECTS.includes(subj) ? "is" : "are"); return { type: "choice", en: `${subj} ${be} ___ now.`, choices: [act.ing, act.ing.replace('ing',''), "play", "eat"], correctAnswerText: act.ing, explainJP: "「今〜しています」は、be動詞 + ing の形です。", speak: `${subj} ${be} ${act.ing} now.`, jp: `${getJPSubj(subj)} 今 〜${act.jp}。` }; };
-const genThere = () => { const type = rand(['aff', 'neg', 'q', 'past']); let en, correct, choices, jp, explain; const isSin = Math.random() < 0.5; const noun = isSin ? "an apple" : "two apples"; if (type === 'q') { correct = isSin ? "Is" : "Are"; en = `___ there ${noun}?`; choices = ["Is", "Are", "Do", "Does"]; jp = `${noun.replace('an apple','リンゴが1つ').replace('two apples','リンゴが2つ')}ありますか？`; explain = "質問するときは、Is か Are を前に出します。"; } else if (type === 'neg') { correct = "not"; en = `There is ___ ${noun.replace('two','any')}.`; choices = ["not", "no", "is", "are"]; jp = `${noun.replace('an apple','リンゴが').replace('two apples','リンゴが')}ありません。`; explain = "「ありません」は is not を使います。"; } else if (type === 'past') { correct = isSin ? "was" : "were"; en = `There ___ ${noun} yesterday.`; choices = ["was", "were", "is", "are"]; jp = `昨日、${noun.replace('an apple','リンゴが1つ').replace('two apples','リンゴが2つ')}ありました。`; explain = "昔のことは、is→was、are→were に変えます。"; } else { correct = isSin ? "is" : "are"; en = `There ___ ${noun}.`; choices = ["is", "are", "have", "am"]; jp = `${noun.replace('an apple','リンゴが1つ').replace('two apples','リンゴが2つ')}あります。`; explain = "1つならis、2つ以上ならareを使います。"; } return { type: "choice", en, choices, correctAnswerText: correct, explainJP: explain, speak: en.replace('___', correct), jp }; };
-const genDemo = () => { const type = rand(['std', 'q', 'adj']); const isPlural = Math.random() < 0.5; const isNear = Math.random() < 0.5; const noun = isPlural ? "books" : "book"; const be = isPlural ? "are" : "is"; let correct, en, choices, jp, explain; if (type === 'adj') { const adj = "red"; correct = isPlural ? (isNear?"These":"Those") : (isNear?"This":"That"); en = `___ ${noun} ${be} ${adj}.`; choices = ["This", "That", "These", "Those"]; jp = `${isNear?'これ':'あれ'}${isPlural?'ら':''}は赤い本です。`; explain = "「赤い本」などの説明がついても、基本は同じです。"; } else if (type === 'q') { correct = isPlural ? (isNear?"These":"Those") : (isNear?"This":"That"); en = `${isPlural?'Are':'Is'} ___ your ${noun}?`; choices = ["This", "That", "These", "Those"]; jp = `${isNear?'これ':'あれ'}${isPlural?'ら':''}はあなたの本ですか？`; explain = "質問文でも、これ(This/These)とあれ(That/Those)の使い分けは同じです。"; } else { correct = isPlural ? (isNear?"These":"Those") : (isNear?"This":"That"); en = `___ ${be} a ${noun}.`.replace('a books', 'books'); choices = ["This", "That", "These", "Those"]; jp = `${isNear?'これ':'あれ'}${isPlural?'ら':''}は本です。`; explain = "これ(This/These) と あれ(That/Those)。数をよく見てね。"; } return { type: "choice", en, choices, correctAnswerText: correct, explainJP: explain, speak: en.replace('___', correct), jp }; };
+const genThere = () => { const type = rand(['aff', 'neg', 'q', 'past']); let en, correct, choices, jp, explain; const isSin = Math.random() < 0.5; const noun = isSin ? "an apple" : "two apples"; if (type === 'q') { correct = isSin ? "Is" : "Are"; en = `___ there ${noun}?`; choices = ["Is", "Are", "Do", "Does"]; jp = `${noun.replace('an apple','リンゴが1つ').replace('two apples','リンゴが2つ')}ありますか？`; explain = "質問するときは、Is か Are を前に出します。"; } else if (type === 'neg') { correct = "not"; en = `There ${isSin ? "is" : "are"} ___ ${isSin ? "an apple" : "any apples"}.`; choices = ["not", "no", "is", "are"]; jp = `${noun.replace('an apple','リンゴが').replace('two apples','リンゴが')}ありません。`; explain = "「ありません」は is not を使います。"; } else if (type === 'past') { correct = isSin ? "was" : "were"; en = `There ___ ${noun} yesterday.`; choices = ["was", "were", "is", "are"]; jp = `昨日、${noun.replace('an apple','リンゴが1つ').replace('two apples','リンゴが2つ')}ありました。`; explain = "昔のことは、is→was、are→were に変えます。"; } else { correct = isSin ? "is" : "are"; en = `There ___ ${noun}.`; choices = ["is", "are", "have", "am"]; jp = `${noun.replace('an apple','リンゴが1つ').replace('two apples','リンゴが2つ')}あります。`; explain = "1つならis、2つ以上ならareを使います。"; } return { type: "choice", en, choices, correctAnswerText: correct, explainJP: explain, speak: en.replace('___', correct), jp }; };
+const genDemo = () => { const type = rand(['std', 'q', 'adj']); const isPlural = Math.random() < 0.5; const isNear = Math.random() < 0.5; const item = rand(F_NOUNS); const noun = isPlural ? item[1] : item[0]; const be = isPlural ? "are" : "is"; let correct, en, choices, jp, explain; if (type === 'adj') { const adj = "red"; correct = isPlural ? (isNear?"These":"Those") : (isNear?"This":"That"); en = `___ ${noun} ${be} ${adj}.`; choices = ["This", "That", "These", "Those"]; jp = `${isNear?'これ':'あれ'}${isPlural?'ら':''}の${item[2]}は赤いです。`; explain = "「赤い本」などの説明がついても、基本は同じです。"; } else if (type === 'q') { correct = isPlural ? (isNear?"These":"Those") : (isNear?"This":"That"); en = `${isPlural?'Are':'Is'} ___ your ${noun}?`; choices = ["This", "That", "These", "Those"]; jp = `${isNear?'これ':'あれ'}${isPlural?'ら':''}はあなたの${item[2]}ですか？`; explain = "質問文でも、これ(This/These)とあれ(That/Those)の使い分けは同じです。"; } else { correct = isPlural ? (isNear?"These":"Those") : (isNear?"This":"That"); en = `___ ${be} a ${noun}.`.replace(`a ${item[1]}`, item[1]); choices = ["This", "That", "These", "Those"]; jp = `${isNear?'これ':'あれ'}${isPlural?'ら':''}は${item[2]}です。`; explain = "これ(This/These) と あれ(That/Those)。数をよく見てね。"; } return { type: "choice", en, choices, correctAnswerText: correct, explainJP: explain, speak: en.replace('___', type==='q'?correct.toLowerCase():correct), jp }; };
 
 // --- 追加: Be動詞 + 一般動詞 まとめ ---
 const genTotalMaster = () => rand([genBeVerbPresent, genBeVerbPast, genBeQuestion, genVerbPresent, genVerbPast, genVerbIrregular, genVerbQuestion, genDidQuestion])();
@@ -595,6 +596,62 @@ const CARDS = [
 ];
 const RARITY_WEIGHTS = { 'N': 45, 'R': 30, 'SR': 15, 'SSR': 7, 'L': 3 };
 
+const FOUNDATION_STEPS = [
+ ['だれ・なにが主役？','subject','文のはじめには、だれ・なにの話かを置こう。'],
+ ['これ・あれ','demo1','近くの1つは This、遠くの1つは That。'],
+ ['1つと2つ以上','number','1つは a pen。2つ以上は pens のように形が変わるよ。'],
+ ['これら・あれら','demo2','数と距離の2つを見よう。This / That は is、These / Those は are。'],
+ ['わたし・あなたと be動詞','be1','I am、You are。人について「〜です」と言ってみよう。'],
+ ['あの人と be動詞','be2','He / She は is。We / They は are。'],
+ ['何をする？','verb1','I like cats. だれが → どうする → なにを。'],
+ ['あの人は何をする？','verb2','He / She のときは likes、plays。study は studies。'],
+ ['「です」と「する」を比べる','mix','She is happy. と She likes cats. を比べよう。like も一般動詞だよ。'],
+ ['わたしは・わたしの','poss','I は「わたしは」、my は「わたしの」。my の後ろには名前が続くよ。'],
+ ['わたしを・わたしのもの','object','me は動作の相手。mine は「わたしのもの」で、後ろに book は付けないよ。']
+];
+const F_NOUNS=[['pen','pens','ペン','🖊️'],['book','books','本','📘'],['bag','bags','かばん','🎒'],['cup','cups','コップ','☕'],['ball','balls','ボール','⚽'],['car','cars','車','🚗']];
+function foundationQuestions(step, round=0){
+ const key=FOUNDATION_STEPS[step][1], qs=[];
+ const add=(sentence,answer,choices,jp,hint,focus,scene=null)=>qs.push({sentence,answer,choices,jp,hint,focus,scene,full:sentence.replace('___',answer)});
+ for(let i=0;i<6;i++){
+  const [n,ns,j,e]=F_NOUNS[(i+round)%6], near=i%2===0, many=Math.floor(i/2)%2===1;
+  const demo=many?(near?'These':'Those'):(near?'This':'That'), be=many?'are':'is', tail=many?ns:`a ${n}`;
+  const scene={emoji:e,count:many?3:1,near};
+  if(key==='subject'){const who=['I','You','He','She','We','They'][i];add('___ like'+(['He','She'].includes(who)?'s':'')+` ${ns}.`,who,['I','You','He','She','We','They'],`${['わたし','あなた','かれ','かのじょ','わたしたち','かれら'][i]}は${j}が好きです。`,'だれの話かな？ 文のはじめを見つけよう。',who);}
+  if(key==='demo1')add(`___ is a ${n}.`,near?'This':'That',['This','That'],`${near?'これ':'あれ'}は${j}です。`,'近くは This、遠くは That。',near?'This':'That',{...scene,count:1});
+  if(key==='number')add('I have ___.',many?`three ${ns}`:`a ${n}`,[`a ${n}`,`three ${ns}`,`three ${n}`],`わたしは${j}を${many?'3つ':'1つ'}持っています。`,'1つには a、2つ以上では名詞の形にも注目。',many?'複数':'1つ',scene);
+  if(key==='demo2')add(`___ ${be} ${tail}.`,demo,['This','That','These','Those'],`${near?'これ':'あれ'}${many?'ら':''}は${j}です。`,'近い・遠いと、1つ・複数の両方を表で見よう。',demo,scene);
+  if(key==='be1'||key==='be2'){const people=key==='be1'?['I','You','I','You','I','You']:['He','She','We','They','He','She'];const who=people[i],ans=who==='I'?'am':['He','She'].includes(who)?'is':'are';const desc=['happy','kind','hungry','busy','sad','tired'][(i+round)%6];add(`${who} ___ ${desc}.`,ans,['am','is','are'],`${({I:'わたし',You:'あなた',He:'かれ',She:'かのじょ',We:'わたしたち',They:'かれら'})[who]}は${({happy:'うれしい',kind:'親切',hungry:'おなかがすいている',busy:'忙しい',sad:'悲しい',tired:'疲れている'})[desc]}です。`,'だれの話かを先に見て、対応する be動詞を探そう。',who);}
+  if(key==='verb1'||key==='verb2'){const who=key==='verb1'?(i%2?'You':'I'):(i%2?'She':'He');const pair=[['like',ns,`${j}が好き`],['play','soccer','サッカーをする'],['study','English','英語を勉強する']][i%3];const ans=key==='verb2'?thirdPerson(pair[0]):pair[0];add(`${who} ___ ${pair[1]}.`,ans,[pair[0],thirdPerson(pair[0]),'am','is'],`${({I:'わたし',You:'あなた',He:'かれ',She:'かのじょ'})[who]}は${pair[2]}。`,'一般動詞だけで「好き」「する」を伝えられるよ。He / She では動詞の形も変わる。',who);}
+  if(key==='mix'){const who=i%2?'She':'He',state=i%3===0;add(`${who} ___ ${state?'happy':ns}.`,state?'is':'likes',['is','are','likes','is likes'],`${who==='She'?'かのじょ':'かれ'}は${state?'うれしい':j+'が好き'}です。`,'「うれしい」は is happy。「好き」は likes だけで伝わるよ。',state?'is':'likes');}
+  if(key==='poss'){const mine=i%2===0;add(`This is ___ ${n}.`,mine?'my':'your',['I','my','you','your'],`これは${mine?'わたし':'あなた'}の${j}です。`,'後ろにものの名前があるね。「〜の」の列を見よう。',mine?'my':'your');}
+  if(key==='object'){const own=i%2===0;add(own?`This ${n} is ___.`:'She likes ___.',own?'mine':'me',['I','my','me','mine'],own?`この${j}はわたしのものです。`:'かのじょはわたしが好きです。',own?'「わたしのもの」は mine。my book と同じまとまりになるよ。':'好きという気持ちの相手は「わたし」。ここでは me を使うよ。',own?'mine':'me');}
+ }
+ return qs;
+}
+function ReferenceTable({focus}){
+ const rows=[['わたし','I','my','me','mine'],['あなた','you','your','you','yours'],['かれ','he','his','him','his'],['かのじょ','she','her','her','hers'],['わたしたち','we','our','us','ours'],['かれら','they','their','them','theirs']];
+ const cell=x=><span className={focus&&x.toLowerCase()===focus.toLowerCase()?'bg-yellow-200 text-slate-900 font-black p-1 rounded':''}>{x}</span>;
+ return <div className="space-y-5 text-sm"><p>黄色は今の問題に関係する言葉。まだ習っていない所は、今は覚えなくて大丈夫。</p><div className="overflow-x-auto"><table className="w-full text-left"><caption className="font-bold mb-2">人を表す言葉の地図</caption><thead><tr>{['だれ','〜は','〜の','〜を・に','〜のもの'].map(x=><th key={x} className="p-2 border-b">{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r[0]}>{r.map((x,i)=><td key={i} className="p-2 border-b">{cell(x)}</td>)}</tr>)}</tbody></table></div><table className="w-full text-center"><caption className="font-bold mb-2">数 × 距離</caption><thead><tr><th></th><th>近く</th><th>遠く</th></tr></thead><tbody><tr><th>1つ → is</th><td>{cell('This')}</td><td>{cell('That')}</td></tr><tr><th>複数 → are</th><td>{cell('These')}</td><td>{cell('Those')}</td></tr></tbody></table><p className="p-3 bg-pink-50">{cell('I')} → am ／ {cell('You')}・We・They → are<br/>{cell('He')}・{cell('She')}・This・That → is</p><div className="p-3 bg-sky-50"><p><b>文の組み立て</b></p><p>She（だれ）｜is（つなぐ）｜my sister（どんな人）.</p><p>She（だれが）｜likes（どうする）｜cats（なにを）.</p><p className="mt-2">my sister は She の説明。cats は「好き」の対象。同じ役割ではないよ。</p></div></div>;
+}
+function Foundation({userData,setUserData,onExit}){
+ const [step,setStep]=useState(null),[session,setSession]=useState(null),[idx,setIdx]=useState(0),[answer,setAnswer]=useState(''),[picked,setPicked]=useState([]),[feedback,setFeedback]=useState(''),[done,setDone]=useState(false),[help,setHelp]=useState(false),[table,setTable]=useState(false),[missed,setMissed]=useState(false),[results,setResults]=useState([]),[finished,setFinished]=useState(false);
+ const progress=userData.foundation||{}, q=session?.questions[idx];
+ const button='px-4 py-3 rounded-xl border-2 border-indigo-200 bg-white font-bold hover:bg-indigo-50 focus:ring-4 focus:ring-indigo-200';
+ function start(mode){const stats=progress[step]||{};const round=stats.attempts||0;const questions=foundationQuestions(step,round).map((q,i)=>({...q,format:i%3===2?'arrange':i%3===1?'meaning':'choice',tokens:shuffle(q.full.replace(/[.?!]/g,'').split(' ')),options:shuffle([...new Set(q.choices)])}));setSession({mode,questions});setIdx(0);setResults([]);setFinished(false);reset();setUserData(p=>({...p,foundation:{...p.foundation,[step]:{...(p.foundation?.[step]||{}),attempts:round+1}}}));}
+ function reset(){setAnswer('');setPicked([]);setFeedback('');setDone(false);setHelp(false);setTable(false);setMissed(false);}
+ function check(value){if(done)return;const expected=q.format==='arrange'||q.format==='input'?q.full:q.answer;const norm=x=>x.trim().replace(/[.?!]/g,'').replace(/\s+/g,' ').toLowerCase();if(norm(value)===norm(expected)){setDone(true);setFeedback(missed?'できたね！ どこを直したか文を読もう。':'できたね！');}else{setMissed(true);setFeedback(q.hint+' もう一度やってみよう。');}}
+ function next(){const scores=[...results,!missed&&!help];setResults(scores);if(idx===session.questions.length-1){const passed=scores.every(Boolean);const signature=session.questions.map(x=>x.full).sort().join('|');setUserData(p=>{const old=p.foundation?.[step]||{};const newPass=session.mode==='check'&&passed&&!(old.passedSets||[]).includes(signature);return {...p,coins:p.coins+scores.filter(Boolean).length*5,foundation:{...p.foundation,[step]:{...old,passes:Math.min(3,(old.passes||0)+(newPass?1:0)),passedSets:newPass?[...(old.passedSets||[]),signature]:(old.passedSets||[]),lastScore:scores.filter(Boolean).length}}};});setFinished(true);}else{setIdx(idx+1);reset();}}
+ return <main className="max-w-2xl mx-auto p-4 pb-20"><header className="flex flex-wrap gap-3 justify-between items-center mb-6"><button className={button} onClick={onExit}>ホーム</button><h1 className="text-xl font-black text-indigo-700">🌱 文のしくみ</h1><button className={button} onClick={()=>{setTable(!table);if(session&&!finished)setHelp(true);}}>まとめ表</button></header>
+ {table&&<section className="bg-white p-4 rounded-2xl shadow mb-5"><ReferenceTable focus={q?.focus}/><button className={button+' mt-3'} onClick={()=>setTable(false)}>表をとじる</button></section>}
+ {step===null?<><p className="mb-5">一つずつ練習しよう。好きな所からも始められるよ。確認で6問を自力で正解すると星1つ。3つが達成の目安です。日を空ける必要はありません。</p><div className="space-y-3">{FOUNDATION_STEPS.map((s,i)=><button key={s[1]} className={button+' w-full text-left flex justify-between'} onClick={()=>setStep(i)}><span>{i+1}. {s[0]}</span><span aria-label={`${progress[i]?.passes||0}つの星`}>{'★'.repeat(progress[i]?.passes||0)}{'☆'.repeat(3-(progress[i]?.passes||0))}</span></button>)}</div></>:!session?<section className="bg-white rounded-2xl p-6 shadow"><button className="text-indigo-600 mb-4" onClick={()=>setStep(null)}>← 項目一覧</button><h2 className="font-black text-2xl mb-3">{FOUNDATION_STEPS[step][0]}</h2><p className="mb-6">{FOUNDATION_STEPS[step][2]}</p><div className="flex gap-3 flex-wrap"><button className={button} onClick={()=>start('practice')}>練習する</button><button className={button} onClick={()=>start('check')}>自力で確認する</button></div><p className="text-sm mt-4">練習中は表を見てOK。確認中も助けは使えます。その問題は「助けを使ってできた」と記録します。</p></section>:finished?<section className="bg-white rounded-2xl p-6 text-center"><h2 className="text-2xl font-bold">{results.every(Boolean)?'よくできました！':'練習、おつかれさま！'}</h2><p className="my-4">自力の初答正解：{results.filter(Boolean).length} / 6</p><p>確認の星：{'★'.repeat(progress[step]?.passes||0)}{'☆'.repeat(3-(progress[step]?.passes||0))}</p><p className="my-4">{session.mode==='practice'?'練習では星を増やしません。準備ができたら確認へ。':results.every(Boolean)?'異なる例でもできるか、次のセットに挑戦しよう。':'間違えた所を練習してから、また確認できます。'}</p><button className={button} onClick={()=>{setSession(null);setFinished(false);}}>項目にもどる</button></section>:<section className="bg-white rounded-2xl p-5 shadow"><div className="flex justify-between text-sm mb-4"><span>{session.mode==='practice'?'練習':'確認'} · {idx+1} / 6</span><button onClick={()=>{setSession(null);reset();}}>中断して戻る</button></div><h2 className="font-bold text-xl mb-3">{q.format==='arrange'?'文を組み立てよう':q.format==='input'?'英文を入力しよう':q.format==='meaning'?'日本語の意味に合う言葉は？':'場面に合う言葉を選ぼう'}</h2>{q.scene&&<div className="bg-sky-50 rounded-xl p-4 mb-4"><div className="text-sm">{q.scene.near?'あなたの近く':'あなたから遠く'}に {q.scene.count}つ</div><div className={'flex items-center '+(q.scene.near?'gap-4':'justify-between')}><span className="text-3xl">🧒</span><span className={q.scene.near?'text-5xl':'text-3xl'} role="img" aria-label={`${q.scene.count}つのもの`}>{q.scene.emoji.repeat(q.scene.count)}</span></div></div>}<p className="mb-3">{q.jp}</p>{q.format!=='arrange'&&q.format!=='input'&&<p className="text-2xl font-bold mb-5">{q.sentence}</p>}
+ {(q.format==='choice'||q.format==='meaning')&&<div className="grid grid-cols-2 gap-3">{q.options.map(x=><button disabled={done} key={x} className={button} onClick={()=>check(x)}>{x}</button>)}</div>}
+ {q.format==='arrange'&&<><div className="min-h-[60px] p-3 bg-indigo-50 rounded-xl mb-3 text-xl">{picked.map(i=>q.tokens[i]).join(' ')||'下の言葉を順番に押そう'}</div><div className="flex flex-wrap gap-2">{q.tokens.map((x,i)=><button key={i} className={button} disabled={done||picked.includes(i)} onClick={()=>setPicked([...picked,i])}>{x}</button>)}</div><div className="flex gap-3 mt-4"><button className={button} disabled={done} onClick={()=>setPicked([])}>並べ直す</button><button className={button} disabled={done||picked.length!==q.tokens.length} onClick={()=>check(picked.map(i=>q.tokens[i]).join(' '))}>答え合わせ</button></div>{session.mode==='practice'&&!done&&<button className="mt-4 underline" onClick={()=>{setSession({...session,questions:session.questions.map((x,i)=>i===idx?{...x,format:'input'}:x)});}}>自分で入力に挑戦（任意）</button>}</>}
+ {q.format==='input'&&<form onSubmit={e=>{e.preventDefault();check(answer);}}><label className="block">英文<input autoCapitalize="none" spellCheck="false" className="border-2 rounded-lg p-3 w-full my-3" value={answer} onChange={e=>setAnswer(e.target.value)} disabled={done}/></label><button className={button} disabled={done||!answer.trim()}>答え合わせ</button></form>}
+ <div className="mt-5"><button className="underline text-indigo-600" onClick={()=>{setHelp(true);setFeedback(q.hint);}}>ヒントを見る</button>{(missed||help)&&!done&&<button className="ml-4 underline" onClick={()=>{setHelp(true);setFeedback(q.full+' — '+q.hint);}}>お手本を見る</button>}</div><p role="status" className="my-4 font-bold text-indigo-800">{feedback}</p>{done&&<><p className="mb-4 text-lg">{q.full}</p><button className={button+' w-full'} onClick={next}>次へ</button></>}</section>}
+ </main>;
+}
+
 function App() {
   const [screen, setScreen] = useState('home'); 
   const [activeTab, setActiveTab] = useState("be_group");
@@ -610,6 +667,7 @@ function App() {
   const [showGallery, setShowGallery] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
+  const [loaded, setLoaded] = useState(false);
   const [userData, setUserData] = useState({
     coins: 0, ownedCards: ["c_cat"], lessonStats: {}, totalCorrect: 0, dailyPoints: { date: "", points: 0 }
   });
@@ -630,9 +688,10 @@ function App() {
               setUserData(prev => ({ ...prev, ...parsed }));
           }
       } catch {}
+      setLoaded(true);
   }, []);
 
-  useEffect(() => { try { localStorage.setItem(LS_KEY, JSON.stringify(userData)); } catch {} }, [userData]);
+  useEffect(() => { if(loaded) try { localStorage.setItem(LS_KEY, JSON.stringify(userData)); } catch {} }, [userData,loaded]);
 
   useEffect(() => {
       const today = getTodayString();
@@ -644,7 +703,8 @@ function App() {
   const startLesson = (mode) => {
     const lesson = LESSONS.find(l => l.id === selectedLessonId);
     const newQuestions = [];
-    for(let i=0; i<QUESTIONS_PER_SET; i++) newQuestions.push(lesson.generator());
+    const seen = new Set();
+    for(let i=0; i<QUESTIONS_PER_SET; i++) { let q; for(let attempt=0;attempt<100;attempt++){ q=lesson.generator(); if(!seen.has(q.speak)) break; } seen.add(q.speak); newQuestions.push(q); }
     
     const firstQ = newQuestions[0];
     const choices = mode === 'choice' ? ensureFourChoices(firstQ.choices) : shuffle(firstQ.speak.replace(/[.?!]/g, '').split(' ')); 
@@ -779,6 +839,7 @@ function App() {
 
   const getGroupHint = (hintId) => HINT_TABLES[hintId] || HINT_TABLES["default"];
 
+  if(screen === 'foundation') return <Foundation userData={userData} setUserData={setUserData} onExit={()=>setScreen('home')} />;
   // 1. Home
   if (screen === 'home') {
       const currentCardsCount = userData.ownedCards.length;
@@ -801,6 +862,7 @@ function App() {
             </header>
 
             <main className="max-w-xl mx-auto p-4">
+                <button onClick={()=>setScreen('foundation')} className="w-full bg-indigo-600 text-white rounded-2xl p-5 mb-6 text-left shadow-lg"><b className="text-xl">🌱 文のしくみを一つずつ</b><p className="mt-2">絵で考える → 文を作る → 自分でたしかめる</p><p className="text-sm mt-1">まとめ表もここから見られます</p></button>
                 <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide justify-center">
                     {LESSON_GROUPS.map(g => (
                         <button key={g.id} onClick={() => setActiveTab(g.id)} className={`px-4 py-2 rounded-full font-bold text-sm whitespace-nowrap transition-all flex items-center gap-1 ${activeTab===g.id ? g.bg+' '+g.text+' ring-2 ring-offset-2 ring-'+g.text.split('-')[1]+'-300 shadow-md scale-105' : 'bg-white text-slate-400 border border-slate-200'}`}>
@@ -1054,7 +1116,7 @@ function App() {
                 <h2 className={`text-4xl font-black mb-6 ${isPerfect ? 'text-yellow-500 drop-shadow-sm' : 'text-slate-700'}`}>{isPerfect ? 'PERFECT!!' : 'FINISH!'}</h2>
                 <div className="text-8xl mb-2 animate-bounce-gentle">{isPerfect ? '👑' : (correctCount >= 8 ? '🥈' : '🥉')}</div>
                 <div className="text-3xl font-black text-slate-800 mb-8">{correctCount} / 10 <span className="text-sm font-bold text-slate-400 ml-1"><T t="正解"/></span></div>
-                {isPerfect && (<div className="mb-6 bg-yellow-50 border-2 border-yellow-200 p-3 rounded-2xl animate-pulse"><span className="text-yellow-600 font-bold text-sm block mb-1">✨ Star GET! ✨</span>{renderStarsRow(MAX_STARS)}</div>)}
+                {isPerfect && (<div className="mb-6 bg-yellow-50 border-2 border-yellow-200 p-3 rounded-2xl animate-pulse"><span className="text-yellow-600 font-bold text-sm block mb-1">✨ Star GET! ✨</span>{renderStarsRow(stats.stars)}</div>)}
                 
                 <div className="bg-slate-100 rounded-2xl p-4 mb-6">
                     <div className="flex justify-between items-center mb-1">
