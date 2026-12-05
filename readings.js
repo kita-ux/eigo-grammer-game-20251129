@@ -53,8 +53,6 @@ const lessonReadings = Object.fromEntries(`
 座 すわ
 彗星 すいせい
 役割 やくわり
-彼女 かのじょ
-彼 かれ
 応答 おうとう
 恐竜 きょうりゅう
 戻 もど
